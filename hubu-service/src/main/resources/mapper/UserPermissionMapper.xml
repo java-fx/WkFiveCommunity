@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hubu.mapper.UserPermissionMapper">
+
+    <select id="selectPermissionIdsByUserId" resultType="java.lang.Integer">
+        SELECT permission_id FROM user_permission WHERE user_id = #{userId}
+    </select>
+
+    <insert id="batchInsert">
+        INSERT INTO user_permission (user_id, permission_id) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.userId}, #{item.permissionId})
+        </foreach>
+    </insert>
+
+    <delete id="deleteByUserId">
+        DELETE FROM user_permission WHERE user_id = #{userId}
+    </delete>
+</mapper>

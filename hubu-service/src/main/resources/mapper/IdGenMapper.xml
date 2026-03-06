@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hubu.mapper.IdGenMapper">
+
+    <!-- 基础结果映射：包含版本号字段 -->
+    <resultMap id="BaseResultMap" type="com.hubu.entity.IdGen">
+        <id column="sequence_id" property="sequenceId" jdbcType="VARCHAR"/>
+        <result column="name" property="name" jdbcType="VARCHAR"/>
+        <result column="summary" property="summary" jdbcType="VARCHAR"/>
+        <result column="id_format" property="idFormat" jdbcType="VARCHAR"/>
+        <result column="last_id_value" property="lastIdValue" jdbcType="BIGINT"/>
+        <result column="start_value" property="startValue" jdbcType="BIGINT"/>
+        <result column="size" property="size" jdbcType="INTEGER"/>
+        <result column="step" property="step" jdbcType="INTEGER"/>
+        <result column="reset_cycle" property="resetCycle" jdbcType="INTEGER"/>
+        <result column="last_update" property="lastUpdate" jdbcType="BIGINT"/>
+        <!-- 新增：乐观锁版本号字段 -->
+        <result column="version" property="version" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <!-- 包含版本号的通用字段列表 -->
+    <sql id="Base_Column_List">
+        sequence_id, name, summary, id_format, last_id_value,
+        start_value, size, step, reset_cycle, last_update, version
+    </sql>
+
+    <!-- 1. 基础查询（无锁） -->
+    <select id="selectById" parameterType="java.lang.String" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM id_gen
+        WHERE sequence_id = #{id,jdbcType=VARCHAR}
+    </select>
+
+    <!-- 2. 带行锁的查询（FOR UPDATE）- 用于并发控制 -->
+    <select id="selectByIdForUpdate" parameterType="java.lang.String" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM id_gen
+        WHERE sequence_id = #{id,jdbcType=VARCHAR}
+        FOR UPDATE  <!-- 行级锁，防止并发修改 -->
+    </select>
+
+    <!-- 3. 刷新缓存（强制读取最新数据） -->
+    <!-- 修正：refresh 方法明确返回 IdGen，引用 BaseResultMap -->
+    <select id="refresh" parameterType="java.lang.String" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM id_gen
+        WHERE sequence_id = #{id,jdbcType=VARCHAR}
+        FOR UPDATE <!-- 行锁，防止并发修改 -->
+    </select>
+
+    <!-- 4. 插入操作（包含版本号初始值） -->
+    <insert id="insert" parameterType="com.hubu.entity.IdGen">
+        INSERT INTO id_gen (
+        sequence_id, name, summary, id_format, last_id_value,
+        start_value, size, step, reset_cycle, last_update, version
+        ) VALUES (
+        #{et.sequenceId,jdbcType=VARCHAR},
+        #{et.name,jdbcType=VARCHAR},
+        #{et.summary,jdbcType=VARCHAR},
+        #{et.idFormat,jdbcType=VARCHAR},
+        #{et.lastIdValue,jdbcType=BIGINT},
+        #{et.startValue,jdbcType=BIGINT},
+        #{et.size,jdbcType=INTEGER},
+        #{et.step,jdbcType=INTEGER},
+        #{et.resetCycle,jdbcType=INTEGER},
+        #{et.lastUpdate,jdbcType=BIGINT},
+        0  <!-- 版本号初始值为0 -->
+        )
+    </insert>
+
+    <!-- 5. 基础更新（不带版本控制） -->
+    <update id="updateById" parameterType="com.hubu.entity.IdGen">
+        UPDATE id_gen
+        <set>
+            <if test="et.name != null and et.name != ''">name = #{et.name,jdbcType=VARCHAR},</if>
+            <if test="et.summary != null and et.summary != ''">summary = #{et.summary,jdbcType=VARCHAR},</if>
+            <if test="et.idFormat != null and et.idFormat != ''">id_format = #{et.idFormat,jdbcType=VARCHAR},</if>
+            <if test="et.lastIdValue != null">last_id_value = #{et.lastIdValue,jdbcType=BIGINT},</if>
+            <if test="et.startValue != null">start_value = #{et.startValue,jdbcType=BIGINT},</if>
+            <if test="et.size != null">size = #{et.size,jdbcType=INTEGER},</if>
+            <if test="et.step != null">step = #{et.step,jdbcType=INTEGER},</if>
+            <if test="et.resetCycle != null">reset_cycle = #{et.resetCycle,jdbcType=INTEGER},</if>
+            <if test="et.lastUpdate != null">last_update = #{et.lastUpdate,jdbcType=BIGINT},</if>
+            <if test="et.version != null">version = version + 1  <!-- 自动递增版本号 --></if>
+        </set>
+        WHERE sequence_id = #{et.sequenceId,jdbcType=VARCHAR}
+    </update>
+
+    <!-- 6. 带版本控制的更新（乐观锁实现） -->
+    <update id="updateByIdWithVersion" parameterType="com.hubu.entity.IdGen">
+        UPDATE id_gen
+        <set>
+            <if test="et.name != null and et.name != ''">name = #{et.name,jdbcType=VARCHAR},</if>
+            <if test="et.summary != null and et.summary != ''">summary = #{et.summary,jdbcType=VARCHAR},</if>
+            <if test="et.idFormat != null and et.idFormat != ''">id_format = #{et.idFormat,jdbcType=VARCHAR},</if>
+            <if test="et.lastIdValue != null">last_id_value = #{et.lastIdValue,jdbcType=BIGINT},</if>
+            <if test="et.startValue != null">start_value = #{et.startValue,jdbcType=BIGINT},</if>
+            <if test="et.size != null">size = #{et.size,jdbcType=INTEGER},</if>
+            <if test="et.step != null">step = #{et.step,jdbcType=INTEGER},</if>
+            <if test="et.resetCycle != null">reset_cycle = #{et.resetCycle,jdbcType=INTEGER},</if>
+            <if test="et.lastUpdate != null">last_update = #{et.lastUpdate,jdbcType=BIGINT},</if>
+            version = version + 1  <!-- 版本号强制递增 -->
+        </set>
+        WHERE
+        sequence_id = #{et.sequenceId,jdbcType=VARCHAR}
+        AND version = #{et.version,jdbcType=INTEGER}  <!-- 版本号匹配才更新 -->
+    </update>
+
+    <!-- 7. 删除操作 -->
+    <delete id="deleteById" parameterType="java.lang.String">
+        DELETE FROM id_gen
+        WHERE sequence_id = #{id,jdbcType=VARCHAR}
+    </delete>
+
+</mapper>

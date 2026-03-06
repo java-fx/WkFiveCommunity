@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hubu.mapper.FileMetadataMapper">
+    <select id="selectByMd5" resultType="com.hubu.entity.FileMetadata">
+        SELECT * FROM file_metadata WHERE md5 = #{md5}
+    </select>
+
+    <update id="updateUploadStatus">
+        UPDATE file_metadata
+        SET upload_status = #{status}, update_time = NOW()
+        WHERE file_id = #{fileId}
+    </update>
+</mapper>

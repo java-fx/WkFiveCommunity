@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文件操作测试工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/spark-md5@3.0.2/spark-md5.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        success: '#10b981',
+                        danger: '#ef4444',
+                        neutral: '#64748b'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .file-input-trigger {
+                @apply cursor-pointer bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30
+                rounded-md py-3 px-4 transition-all duration-200 flex items-center justify-center;
+            }
+            .file-item {
+                @apply flex items-center justify-between p-3 border border-gray-200 rounded-md mb-2
+                hover:shadow-md transition-shadow duration-200;
+            }
+            .chunk-progress {
+                @apply h-1 bg-gray-200 rounded-full overflow-hidden mt-1;
+            }
+            .error-border {
+                @apply border-red-500 focus:ring-red-200;
+            }
+            .uploading {
+                @apply bg-gray-400 cursor-not-allowed hover:bg-gray-400;
+            }
+            .upload-overlay {
+                @apply fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden;
+            }
+            .upload-blocker {
+                @apply pointer-events-none opacity-50;
+            }
+            .retry-btn {
+                @apply mt-2 bg-primary text-white py-1 px-3 rounded text-sm hover:bg-primary/90 cursor-pointer;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 上传中遮罩层 -->
+<div id="uploadOverlay" class="upload-overlay">
+    <div class="bg-white p-6 rounded-lg shadow-xl text-center">
+        <div class="inline-block animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mb-4"></div>
+        <p class="text-gray-700">文件正在上传中，请稍候...</p>
+        <p class="text-gray-500 text-sm mt-2">请勿重复操作</p>
+    </div>
+</div>
+
+<div class="container mx-auto px-4 py-8 max-w-4xl">
+    <h1 class="text-2xl font-bold text-center mb-8 text-gray-800">
+        <i class="fa fa-file-text-o mr-2"></i>文件操作测试工具
+    </h1>
+
+    <!-- 上传区域 -->
+    <div id="uploadArea" class="bg-white rounded-lg shadow-md p-6 mb-8">
+        <h2 class="text-xl font-semibold mb-4 text-gray-700">
+            <i class="fa fa-upload mr-2"></i>文件上传（支持大文件分片上传）
+        </h2>
+
+        <div class="mb-4">
+            <input type="number" id="uploaderId" placeholder="上传者ID（必填）"
+                   class="w-full p-2 border border-gray-300 rounded-md mb-3 focus:outline-none focus:ring-2 focus:ring-primary/50" required>
+
+            <!-- 分片大小选择器 -->
+            <div class="mb-3">
+                <label class="block text-sm text-gray-600 mb-1">分片大小（大文件建议选择较大分片）</label>
+                <select id="chunkSizeSelector" class="w-full p-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary/50">
+                    <option value="1">1MB</option>
+                    <option value="2">2MB</option>
+                    <option value="5" selected>5MB</option>
+                    <option value="10">10MB</option>
+                    <option value="20">20MB</option>
+                </select>
+            </div>
+
+            <label for="fileUpload" class="file-input-trigger w-full">
+                <i class="fa fa-cloud-upload mr-2"></i>
+                <span id="fileInfo">选择要上传的文件...</span>
+                <input type="file" id="fileUpload" class="hidden">
+            </label>
+        </div>
+
+        <div class="flex flex-col gap-3">
+            <button id="uploadBtn" class="bg-primary text-white py-2 px-6 rounded-md hover:bg-primary/90 transition-colors flex items-center w-fit">
+                <i class="fa fa-check mr-2"></i>
+                <span id="uploadBtnText">开始上传</span>
+            </button>
+
+            <div id="progressContainer" class="hidden">
+                <div class="flex justify-between text-sm mb-1">
+                    <span id="progressText">准备上传...</span>
+                    <span id="progressPercent">0%</span>
+                </div>
+                <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                    <div id="progressBar" class="h-full bg-success transition-all duration-100" style="width: 0%"></div>
+                </div>
+
+                <!-- 分片进度条 -->
+                <div id="chunkProgressContainer" class="hidden mt-2">
+                    <div class="text-xs text-gray-500 mb-1">分片上传进度</div>
+                    <div class="chunk-progress">
+                        <div id="chunkProgressBar" class="h-full bg-primary transition-all duration-100" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- 重试按钮 -->
+                <div id="retryContainer" class="hidden mt-2">
+                    <button id="retryBtn" class="retry-btn">
+                        <i class="fa fa-refresh mr-1"></i>重试上传
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 错误详情展示区 -->
+        <div id="uploadResult" class="mt-4 hidden p-3 rounded-md"></div>
+        <div id="errorDetail" class="mt-2 hidden text-xs text-red-600 bg-red-50 p-2 rounded-md overflow-x-auto"></div>
+    </div>
+
+    <!-- 文件列表和操作区域 -->
+    <div class="bg-white rounded-lg shadow-md p-6">
+        <h2 class="text-xl font-semibold mb-4 text-gray-700">
+            <i class="fa fa-files-o mr-2"></i>文件列表
+        </h2>
+
+        <div class="mb-4 flex items-center">
+            <input type="number" id="personalId" placeholder="学生ID（必填）"
+                   class="p-2 border border-gray-300 rounded-md mr-3 focus:outline-none focus:ring-2 focus:ring-primary/50" required>
+            <button id="refreshListBtn" class="bg-neutral text-white py-2 px-4 rounded-md hover:bg-neutral/90 transition-colors flex items-center">
+                <i class="fa fa-refresh mr-1"></i>获取学生文件
+            </button>
+        </div>
+
+        <div id="fileList" class="border rounded-md max-h-80 overflow-y-auto">
+            <div class="text-center text-gray-500 py-8">
+                <i class="fa fa-folder-open-o text-4xl mb-2"></i>
+                <p>请输入学生ID并获取文件列表</p>
+            </div>
+        </div>
+
+        <div id="operationResult" class="mt-4 hidden p-3 rounded-md"></div>
+        <div id="operationErrorDetail" class="mt-2 hidden text-xs text-red-600 bg-red-50 p-2 rounded-md overflow-x-auto"></div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // 1. 基础配置 - 增加分片大小选择
+        const API_BASE_URL = 'http://localhost:8080/api/files';
+        let CHUNK_SIZE = 5 * 1024 * 1024; // 默认5MB分片
+        let isUploading = false; // 上传状态锁
+        let uploadAbortController = null; // 用于取消上传的控制器
+        let currentFile = null;
+        let currentMd5 = null;
+        let currentUploaderId = null;
+        let totalChunks = 0;
+
+        // 2. DOM元素获取
+        const dom = {
+            fileUpload: document.getElementById('fileUpload'),
+            fileInfo: document.getElementById('fileInfo'),
+            uploadBtn: document.getElementById('uploadBtn'),
+            uploadBtnText: document.getElementById('uploadBtnText'),
+            uploaderId: document.getElementById('uploaderId'),
+            progressContainer: document.getElementById('progressContainer'),
+            progressBar: document.getElementById('progressBar'),
+            progressText: document.getElementById('progressText'),
+            progressPercent: document.getElementById('progressPercent'),
+            chunkProgressContainer: document.getElementById('chunkProgressContainer'),
+            chunkProgressBar: document.getElementById('chunkProgressBar'),
+            uploadResult: document.getElementById('uploadResult'),
+            errorDetail: document.getElementById('errorDetail'),
+            fileList: document.getElementById('fileList'),
+            refreshListBtn: document.getElementById('refreshListBtn'),
+            personalId: document.getElementById('personalId'),
+            operationResult: document.getElementById('operationResult'),
+            operationErrorDetail: document.getElementById('operationErrorDetail'),
+            uploadArea: document.getElementById('uploadArea'),
+            uploadOverlay: document.getElementById('uploadOverlay'),
+            chunkSizeSelector: document.getElementById('chunkSizeSelector'),
+            retryContainer: document.getElementById('retryContainer'),
+            retryBtn: document.getElementById('retryBtn')
+        };
+
+        // 监听分片大小变化
+        dom.chunkSizeSelector.addEventListener('change', function() {
+            const sizeMB = parseInt(this.value);
+            CHUNK_SIZE = sizeMB * 1024 * 1024;
+            showMsg(dom.uploadResult, dom.errorDetail, `分片大小已设置为 ${sizeMB}MB`, false);
+        });
+
+        // 3. 获取CSRF令牌
+        function getCsrfToken() {
+            const cookies = document.cookie.split(';');
+            for (let cookie of cookies) {
+                const [name, value] = cookie.trim().split('=');
+                if (name === 'XSRF-TOKEN') {
+                    return decodeURIComponent(value);
+                }
+            }
+            console.warn('未获取到CSRF令牌，可能导致请求失败');
+            return '';
+        }
+
+        // 4. 工具函数：显示消息
+        function showMsg(element, detailElement, message, isError = false, errorDetail = '') {
+            element.textContent = message;
+            element.className = `mt-4 p-3 rounded-md ${isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
+            element.classList.remove('hidden');
+
+            if (isError && errorDetail) {
+                detailElement.textContent = `错误详情：${errorDetail}`;
+                detailElement.classList.remove('hidden');
+            } else {
+                detailElement.classList.add('hidden');
+            }
+        }
+
+        // 5. 验证上传者ID
+        function validateUploaderId() {
+            const uploaderId = dom.uploaderId.value.trim();
+            if (!uploaderId) {
+                showMsg(dom.uploadResult, dom.errorDetail, '请填写上传者ID', true);
+                return false;
+            }
+            if (!/^\d+$/.test(uploaderId)) {
+                showMsg(dom.uploadResult, dom.errorDetail, '上传者ID必须是数字', true);
+                return false;
+            }
+            return true;
+        }
+
+        // 6. 安全解析JSON
+        function safeParseJson(responseText) {
+            try {
+                return JSON.parse(responseText);
+            } catch (e) {
+                return {
+                    status: -1,
+                    message: '后端返回非JSON格式数据',
+                    rawData: responseText
+                };
+            }
+        }
+
+        // 7. 计算文件MD5
+        function calculateMD5(file) {
+            return new Promise((resolve, reject) => {
+                // 如果上传被取消，直接拒绝
+                if (!isUploading) {
+                    reject(new Error('上传已取消'));
+                    return;
+                }
+
+                const spark = new SparkMD5.ArrayBuffer();
+                const fileReader = new FileReader();
+                const chunkSize = 2 * 1024 * 1024;
+                let offset = 0;
+
+                fileReader.onload = function(e) {
+                    // 检查上传状态
+                    if (!isUploading) {
+                        reject(new Error('上传已取消'));
+                        return;
+                    }
+
+                    spark.append(e.target.result);
+                    offset += chunkSize;
+
+                    if (offset < file.size) {
+                        const percent = Math.min((offset / file.size) * 100, 100);
+                        dom.progressBar.style.width = `${percent}%`;
+                        dom.progressPercent.textContent = `${Math.round(percent)}%`;
+                        readNextChunk();
+                    } else {
+                        resolve(spark.end());
+                    }
+                };
+
+                fileReader.onerror = function() {
+                    reject(new Error(`文件读取失败：${fileReader.error?.message}`));
+                };
+
+                function readNextChunk() {
+                    const chunk = file.slice(offset, offset + chunkSize);
+                    fileReader.readAsArrayBuffer(chunk);
+                }
+
+                readNextChunk();
+            });
+        }
+
+        // 8. 初始化分片上传
+        async function initMultipartUpload(file, uploaderId, md5) {
+            try {
+                const requestData = {
+                    fileName: file.name,
+                    fileExt: file.name.split('.').pop().toLowerCase() || 'unknown',
+                    md5: md5,
+                    totalChunks: Math.ceil(file.size / CHUNK_SIZE),
+                    personalId: dom.personalId.value.trim() || null,
+                    fileSize: file.size
+                };
+
+                const headers = new Headers();
+                headers.append('Content-Type', 'application/json');
+                headers.append('X-Uploader-Id', uploaderId);
+                headers.append('X-XSRF-TOKEN', getCsrfToken());
+                headers.append('Accept', 'application/json');
+
+                // 设置较长的超时时间（600秒）
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 600000);
+
+                const response = await fetch(`${API_BASE_URL}/multipart/init`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(requestData),
+                    credentials: 'include',
+                    signal: controller.signal
+                });
+
+                clearTimeout(timeoutId);
+
+                const responseText = await response.text();
+
+                if (response.status === 403) {
+                    const errorDetails = `
+                            403错误详情:
+                            - 请求URL: ${API_BASE_URL}/multipart/init
+                            - 上传者ID: ${uploaderId}
+                            - CSRF令牌: ${getCsrfToken() || '未获取到'}
+                            - 响应内容: ${responseText}
+                        `.replace(/\s+/g, ' ').trim();
+                    throw new Error('服务器拒绝访问', { cause: errorDetails });
+                }
+
+                if (!response.ok) {
+                    throw new Error(`HTTP错误: ${response.status} ${response.statusText}`, { cause: responseText });
+                }
+
+                const responseData = safeParseJson(responseText);
+                if (responseData.status !== 0) {
+                    throw new Error(responseData.message || '初始化上传失败', { cause: responseText });
+                }
+
+                return responseData.data;
+            } catch (error) {
+                // 如果是超时或取消，重新包装错误信息
+                if (error.name === 'AbortError') {
+                    throw new Error('请求超时，请重试', { cause: error.message });
+                }
+                throw new Error(error.message, { cause: error.cause });
+            }
+        }
+
+        // 9. 检查已上传分片
+        async function checkUploadedChunks(md5) {
+            try {
+                const headers = new Headers();
+                headers.append('X-XSRF-TOKEN', getCsrfToken());
+
+                // 设置超时时间
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+                const response = await fetch(`${API_BASE_URL}/multipart/check?md5=${encodeURIComponent(md5)}`, {
+                    method: 'GET',
+                    headers: headers,
+                    credentials: 'include',
+                    signal: controller.signal
+                });
+
+                clearTimeout(timeoutId);
+
+                const responseText = await response.text();
+                if (response.status === 403) {
+                    throw new Error('服务器拒绝访问', { cause: responseText });
+                }
+
+                if (!response.ok) {
+                    throw new Error(`检查分片失败: ${response.statusText}`, { cause: responseText });
+                }
+
+                const responseData = safeParseJson(responseText);
+                return responseData.data || [];
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    throw new Error('请求超时，请重试', { cause: error.message });
+                }
+                throw error;
+            }
+        }
+
+        // 10. 上传分片 - 增加重试机制
+        async function uploadChunk(file, md5, chunkIndex, totalChunks, retryCount = 3) {
+            try {
+                const start = chunkIndex * CHUNK_SIZE;
+                const end = Math.min(start + CHUNK_SIZE, file.size);
+                const chunk = file.slice(start, end);
+
+                const formData = new FormData();
+                formData.append('chunkFile', chunk);
+                formData.append('md5', md5);
+                formData.append('chunkIndex', chunkIndex);
+                formData.append('totalChunks', totalChunks);
+                formData.append('fileName', file.name);
+
+                return new Promise((resolve, reject) => {
+                    // 创建新的XHR对象
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('POST', `${API_BASE_URL}/multipart/chunk`, true);
+                    xhr.setRequestHeader('X-XSRF-TOKEN', getCsrfToken());
+                    xhr.withCredentials = true;
+                    // 设置较长的超时时间（2分钟）
+                    xhr.timeout = 120000;
+
+                    // 上传进度
+                    xhr.upload.addEventListener('progress', e => {
+                        if (e.lengthComputable) {
+                            const percent = (e.loaded / e.total) * 100;
+                            dom.chunkProgressBar.style.width = `${percent}%`;
+                        }
+                    });
+
+                    // 成功处理
+                    xhr.onload = () => {
+                        if (xhr.status === 403) {
+                            reject(new Error(`分片 ${chunkIndex} 上传被拒绝`, { cause: xhr.responseText }));
+                            return;
+                        }
+
+                        if (xhr.status >= 200 && xhr.status < 300) {
+                            const data = safeParseJson(xhr.responseText);
+                            if (data.status === 0) {
+                                resolve(data);
+                            } else {
+                                reject(new Error(data.message || `分片 ${chunkIndex} 上传失败`));
+                            }
+                        } else {
+                            // 服务器错误状态码，尝试重试
+                            if (retryCount > 0) {
+                                setTimeout(() => {
+                                    uploadChunk(file, md5, chunkIndex, totalChunks, retryCount - 1)
+                                        .then(resolve)
+                                        .catch(reject);
+                                }, 1000 * (4 - retryCount)); // 指数退避策略
+                            } else {
+                                reject(new Error(`分片 ${chunkIndex} 上传错误: ${xhr.statusText}`));
+                            }
+                        }
+                    };
+
+                    // 网络错误处理
+                    xhr.onerror = () => {
+                        if (retryCount > 0) {
+                            dom.progressText.textContent = `分片 ${chunkIndex} 上传失败，正在重试（${3 - retryCount + 1}/3）...`;
+                            setTimeout(() => {
+                                uploadChunk(file, md5, chunkIndex, totalChunks, retryCount - 1)
+                                    .then(resolve)
+                                    .catch(reject);
+                            }, 1000 * (4 - retryCount)); // 重试间隔逐渐增加
+                        } else {
+                            reject(new Error(`分片 ${chunkIndex} 网络错误，已达最大重试次数`));
+                        }
+                    };
+
+                    // 超时处理
+                    xhr.ontimeout = () => {
+                        if (retryCount > 0) {
+                            dom.progressText.textContent = `分片 ${chunkIndex} 上传超时，正在重试（${3 - retryCount + 1}/3）...`;
+                            setTimeout(() => {
+                                uploadChunk(file, md5, chunkIndex, totalChunks, retryCount - 1)
+                                    .then(resolve)
+                                    .catch(reject);
+                            }, 1000 * (4 - retryCount));
+                        } else {
+                            reject(new Error(`分片 ${chunkIndex} 上传超时，已达最大重试次数`));
+                        }
+                    };
+
+                    // 取消处理
+                    xhr.onabort = () => reject(new Error(`分片 ${chunkIndex} 上传已取消`));
+
+                    xhr.send(formData);
+                });
+            } catch (error) {
+                throw error;
+            }
+        }
+
+        // 11. 完成上传
+        async function completeMultipartUpload(md5) {
+            try {
+                const headers = new Headers();
+                headers.append('Content-Type', 'application/json');
+                headers.append('X-XSRF-TOKEN', getCsrfToken());
+
+                // 设置超时时间（5分钟，大文件合并可能需要更长时间）
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 300000);
+
+                const response = await fetch(`${API_BASE_URL}/multipart/complete?md5=${encodeURIComponent(md5)}`, {
+                    method: 'POST',
+                    headers: headers,
+                    credentials: 'include',
+                    signal: controller.signal
+                });
+
+                clearTimeout(timeoutId);
+
+                const responseText = await response.text();
+                if (response.status === 403) {
+                    throw new Error('合并文件被拒绝', { cause: responseText });
+                }
+
+                if (!response.ok) {
+                    throw new Error(`合并文件失败: ${response.statusText}`, { cause: responseText });
+                }
+
+                const responseData = safeParseJson(responseText);
+                if (responseData.status !== 0) {
+                    throw new Error(responseData.message || '合并文件失败');
+                }
+
+                return responseData.data;
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    throw new Error('合并文件超时，请检查文件是否已上传成功', { cause: error.message });
+                }
+                throw error;
+            }
+        }
+
+        // 12. 实际执行上传的函数
+        async function performUpload() {
+            try {
+                dom.retryContainer.classList.add('hidden');
+                dom.progressText.textContent = '计算文件MD5...';
+
+                // 计算MD5
+                currentMd5 = await calculateMD5(currentFile);
+                dom.progressText.textContent = '初始化分片上传...';
+
+                // 初始化上传
+                totalChunks = Math.ceil(currentFile.size / CHUNK_SIZE);
+                await initMultipartUpload(currentFile, currentUploaderId, currentMd5);
+
+                // 检查已上传分片
+                dom.progressText.textContent = '检查已上传分片...';
+                const uploadedChunks = await checkUploadedChunks(currentMd5);
+                const chunksToUpload = [];
+                for (let i = 0; i < totalChunks; i++) {
+                    if (!uploadedChunks.includes(i)) {
+                        chunksToUpload.push(i);
+                    }
+                }
+
+                // 上传分片
+                dom.chunkProgressContainer.classList.remove('hidden');
+                if (chunksToUpload.length > 0) {
+                    for (let i = 0; i < chunksToUpload.length; i++) {
+                        // 每次循环都检查上传状态
+                        if (!isUploading) {
+                            throw new Error('上传已取消');
+                        }
+
+                        const chunkIndex = chunksToUpload[i];
+                        dom.progressText.textContent = `上传分片 ${i+1}/${chunksToUpload.length}`;
+                        await uploadChunk(currentFile, currentMd5, chunkIndex, totalChunks);
+
+                        const overallProgress = ((chunkIndex + 1) / totalChunks) * 100;
+                        dom.progressBar.style.width = `${overallProgress}%`;
+                        dom.progressPercent.textContent = `${Math.round(overallProgress)}%`;
+                    }
+                }
+
+                // 完成上传
+                dom.progressText.textContent = '合并文件...';
+                const result = await completeMultipartUpload(currentMd5);
+
+                dom.progressBar.style.width = '100%';
+                dom.progressPercent.textContent = '100%';
+                showMsg(dom.uploadResult, dom.errorDetail, `上传成功！文件ID: ${result.fileId}`);
+
+                // 上传成功后刷新文件列表
+                if (dom.personalId.value.trim() === dom.uploaderId.value.trim()) {
+                    setTimeout(loadFileList, 1000);
+                }
+
+                setTimeout(() => {
+                    dom.progressContainer.classList.add('hidden');
+                    dom.chunkProgressContainer.classList.add('hidden');
+                }, 2000);
+            } catch (error) {
+                // 显示重试按钮
+                dom.retryContainer.classList.remove('hidden');
+
+                // 忽略取消上传的错误提示
+                if (error.message !== '上传已取消') {
+                    showMsg(
+                        dom.uploadResult,
+                        dom.errorDetail,
+                        `上传失败: ${error.message}`,
+                        true,
+                        error.cause || '无详细信息'
+                    );
+                    console.error('上传错误:', error);
+                } else {
+                    showMsg(
+                        dom.uploadResult,
+                        dom.errorDetail,
+                        '上传已取消',
+                        true
+                    );
+                }
+            }
+        }
+
+        // 13. 上传按钮点击事件
+        dom.uploadBtn.addEventListener('click', async () => {
+            // 检查是否正在上传，如果是则直接返回并显示提示
+            if (isUploading) {
+                showMsg(dom.uploadResult, dom.errorDetail, '文件正在上传中，请不要重复点击', true);
+                return;
+            }
+
+            const file = dom.fileUpload.files[0];
+            const uploaderId = dom.uploaderId.value.trim();
+
+            if (!file) {
+                showMsg(dom.uploadResult, dom.errorDetail, '请选择文件', true);
+                return;
+            }
+
+            if (!validateUploaderId()) {
+                return;
+            }
+
+            // 保存当前上传信息，用于重试
+            currentFile = file;
+            currentUploaderId = uploaderId;
+
+            // 初始化上传控制器
+            uploadAbortController = new AbortController();
+
+            // 锁定上传状态
+            isUploading = true;
+            dom.uploadBtn.disabled = true;
+            dom.uploadBtn.classList.add('uploading');
+            dom.uploadBtnText.textContent = '正在上传...';
+            dom.fileUpload.disabled = true;
+            dom.uploadArea.classList.add('upload-blocker');
+            dom.uploadOverlay.classList.remove('hidden');
+            dom.progressContainer.classList.remove('hidden');
+            dom.progressBar.style.width = '0%';
+
+            await performUpload();
+
+            // 解锁上传状态
+            isUploading = false;
+            uploadAbortController = null;
+            dom.uploadBtn.disabled = false;
+            dom.uploadBtn.classList.remove('uploading');
+            dom.uploadBtnText.textContent = '开始上传';
+            dom.fileUpload.disabled = false;
+            dom.uploadArea.classList.remove('upload-blocker');
+            dom.uploadOverlay.classList.add('hidden');
+        });
+
+        // 14. 重试上传按钮事件
+        dom.retryBtn.addEventListener('click', async () => {
+            if (isUploading) return;
+            if (!currentFile || !currentUploaderId) {
+                showMsg(dom.uploadResult, dom.errorDetail, '没有可重试的上传任务', true);
+                return;
+            }
+
+            // 重新锁定上传状态
+            isUploading = true;
+            dom.uploadBtn.disabled = true;
+            dom.uploadBtn.classList.add('uploading');
+            dom.uploadBtnText.textContent = '正在上传...';
+            dom.fileUpload.disabled = true;
+            dom.uploadArea.classList.add('upload-blocker');
+            dom.uploadOverlay.classList.remove('hidden');
+            dom.retryContainer.classList.add('hidden');
+
+            await performUpload();
+
+            // 解锁上传状态
+            isUploading = false;
+            uploadAbortController = null;
+            dom.uploadBtn.disabled = false;
+            dom.uploadBtn.classList.remove('uploading');
+            dom.uploadBtnText.textContent = '开始上传';
+            dom.fileUpload.disabled = false;
+            dom.uploadArea.classList.remove('upload-blocker');
+            dom.uploadOverlay.classList.add('hidden');
+        });
+
+        // 15. 文件选择事件
+        dom.fileUpload.addEventListener('change', (e) => {
+            const files = e.target.files;
+            if (files.length > 0) {
+                const file = files[0];
+                dom.fileInfo.textContent = `已选择: ${file.name} (${formatFileSize(file.size)})`;
+
+                // 对于大文件，自动建议更大的分片大小
+                if (file.size > 100 * 1024 * 1024) { // 大于100MB
+                    dom.chunkSizeSelector.value = '10';
+                    CHUNK_SIZE = 10 * 1024 * 1024;
+                    showMsg(dom.uploadResult, dom.errorDetail, '检测到大型文件，已自动将分片大小调整为10MB', false);
+                } else if (file.size > 500 * 1024 * 1024) { // 大于500MB
+                    dom.chunkSizeSelector.value = '20';
+                    CHUNK_SIZE = 20 * 1024 * 1024;
+                    showMsg(dom.uploadResult, dom.errorDetail, '检测到超大型文件，已自动将分片大小调整为20MB', false);
+                }
+            } else {
+                dom.fileInfo.textContent = '选择要上传的文件...';
+            }
+        });
+
+        // 工具函数：格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // 16. 文件列表功能
+        dom.refreshListBtn.addEventListener('click', loadFileList);
+
+        async function loadFileList() {
+            const personalId = dom.personalId.value.trim();
+            if (!personalId) {
+                showMsg(dom.operationResult, dom.operationErrorDetail, '请输入学生ID', true);
+                return;
+            }
+
+            try {
+                const headers = new Headers();
+                headers.append('X-XSRF-TOKEN', getCsrfToken());
+
+                const response = await fetch(`${API_BASE_URL}/personal/${personalId}`, {
+                    method: 'GET',
+                    headers: headers,
+                    credentials: 'include'
+                });
+
+                const responseText = await response.text();
+                if (response.status === 403) {
+                    throw new Error('获取文件列表被拒绝', { cause: responseText });
+                }
+
+                if (!response.ok) {
+                    throw new Error(`获取失败: ${response.statusText}`, { cause: responseText });
+                }
+
+                const responseData = safeParseJson(responseText);
+                renderFileList(responseData.data || []);
+            } catch (error) {
+                showMsg(
+                    dom.operationResult,
+                    dom.operationErrorDetail,
+                    `加载失败: ${error.message}`,
+                    true,
+                    error.cause || ''
+                );
+            }
+        }
+
+        function renderFileList(files) {
+            if (files.length === 0) {
+                dom.fileList.innerHTML = `
+                        <div class="text-center text-gray-500 py-8">
+                            <i class="fa fa-folder-open-o text-4xl mb-2"></i>
+                            <p>该学生暂无文件</p>
+                        </div>
+                    `;
+                return;
+            }
+
+            let html = '';
+            files.forEach(file => {
+                html += `
+                        <div class="file-item" data-id="${file.fileId}">
+                            <div class="flex items-center">
+                                <i class="fa fa-file-text-o text-primary mr-3"></i>
+                                <div>
+                                    <div>${file.fileName}</div>
+                                    <div class="text-xs text-gray-500">
+                                        ${formatFileSize(file.fileSize)} · ${new Date(file.createTime).toLocaleString()}
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <button class="text-success mr-3" onclick="downloadFile('${file.fileId}')">
+                                    <i class="fa fa-download"></i>
+                                </button>
+                                <button class="text-danger" onclick="deleteFile('${file.fileId}')">
+                                    <i class="fa fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+            });
+
+            dom.fileList.innerHTML = html;
+        }
+
+        // 17. 下载文件
+        window.downloadFile = async function(fileId) {
+            try {
+                const headers = new Headers();
+                headers.append('X-XSRF-TOKEN', getCsrfToken());
+
+                const response = await fetch(`${API_BASE_URL}/download/${fileId}`, {
+                    method: 'GET',
+                    headers: headers,
+                    credentials: 'include'
+                });
+
+                if (response.status === 403) {
+                    throw new Error('下载被拒绝', { cause: await response.text() });
+                }
+
+                if (!response.ok) {
+                    throw new Error(`下载失败: ${response.statusText}`);
+                }
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `file_${fileId}`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                showMsg(dom.operationResult, dom.operationErrorDetail, '下载成功');
+            } catch (error) {
+                showMsg(
+                    dom.operationResult,
+                    dom.operationErrorDetail,
+                    `下载失败: ${error.message}`,
+                    true,
+                    error.cause || ''
+                );
+            }
+        };
+
+        // 18. 删除文件
+        window.deleteFile = async function(fileId) {
+            if (!confirm('确定要删除该文件吗？')) {
+                return;
+            }
+
+            try {
+                const headers = new Headers();
+                headers.append('Content-Type', 'application/json');
+                headers.append('X-XSRF-TOKEN', getCsrfToken());
+
+                const response = await fetch(`${API_BASE_URL}/${fileId}`, {
+                    method: 'DELETE',
+                    headers: headers,
+                    credentials: 'include'
+                });
+
+                const responseText = await response.text();
+                if (response.status === 403) {
+                    throw new Error('删除被拒绝', { cause: responseText });
+                }
+
+                if (!response.ok) {
+                    throw new Error(`删除失败: ${response.statusText}`, { cause: responseText });
+                }
+
+                showMsg(dom.operationResult, dom.operationErrorDetail, '文件已成功删除');
+                loadFileList(); // 刷新列表
+            } catch (error) {
+                showMsg(
+                    dom.operationResult,
+                    dom.operationErrorDetail,
+                    `删除失败: ${error.message}`,
+                    true,
+                    error.cause || ''
+                );
+            }
+        };
+    });
+</script>
+</body>
+</html>

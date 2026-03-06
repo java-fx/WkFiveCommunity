@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新疆警察学院培训动态数据管理平台</title>
+    <!-- 引入Element UI样式 -->
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <!-- 引入Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- 引入Vue -->
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <!-- 引入Element UI组件库 -->
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            background-color: #0a0e17;
+            background-image:
+                    radial-gradient(circle at 10% 20%, rgba(3, 102, 214, 0.1) 0%, transparent 20%),
+                    radial-gradient(circle at 90% 80%, rgba(174, 227, 255, 0.1) 0%, transparent 20%);
+            overflow-x: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .login-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+        }
+
+        /* 装饰性网格线条 */
+        .grid-pattern {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                    linear-gradient(rgba(3, 102, 214, 0.1) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(3, 102, 214, 0.1) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+        }
+
+        /* 登录卡片 */
+        .login-card {
+            width: 100%;
+            max-width: 420px;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(34, 211, 238, 0.18);
+            border-radius: 12px;
+            box-shadow:
+                    0 0 30px rgba(3, 102, 214, 0.15),
+                    0 0 10px rgba(34, 211, 238, 0.05) inset;
+            padding: 35px;
+            position: relative;
+            z-index: 10;
+            transition: all 0.3s ease;
+        }
+
+        .login-card:hover {
+            box-shadow:
+                    0 0 40px rgba(3, 102, 214, 0.2),
+                    0 0 15px rgba(34, 211, 238, 0.1) inset;
+        }
+
+        /* 标题样式 */
+        .login-title {
+            text-align: center;
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .login-title h1 {
+            font-size: 28px;
+            background: linear-gradient(90deg, #22d3ee, #3b82f6);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .login-title::after {
+            content: '';
+            display: block;
+            width: 60px;
+            height: 3px;
+            background: linear-gradient(90deg, #3b82f6, #22d3ee);
+            border-radius: 3px;
+            margin: 10px auto 0;
+        }
+
+        /* 表单样式 */
+        .el-form-item {
+            margin-bottom: 22px;
+        }
+
+        .el-form-item__label {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 14px;
+        }
+
+        .el-input {
+            --el-input-bg-color: rgba(255, 255, 255, 0.05);
+            --el-input-border-color: rgba(34, 211, 238, 0.2);
+            --el-input-text-color: #e2e8f0;
+        }
+
+        .el-input__inner {
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(34, 211, 238, 0.2);
+            color: #e2e8f0;
+            border-radius: 6px;
+            padding: 12px 15px;
+            transition: all 0.3s ease;
+        }
+
+        .el-input__inner:focus {
+            border-color: #22d3ee;
+            box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.2);
+        }
+
+        /* 按钮样式 */
+        .login-btn {
+            width: 100%;
+            background: linear-gradient(90deg, #3b82f6, #22d3ee);
+            border: none;
+            color: #0f172a;
+            font-weight: 500;
+            padding: 12px 0;
+            border-radius: 6px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-btn::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(
+                    to right,
+                    rgba(255, 255, 255, 0) 0%,
+                    rgba(255, 255, 255, 0.2) 50%,
+                    rgba(255, 255, 255, 0) 100%
+            );
+            transform: rotate(30deg);
+            animation: shine 3s infinite;
+        }
+
+        @keyframes shine {
+            0% {
+                transform: translateX(-100%) rotate(30deg);
+            }
+            100% {
+                transform: translateX(100%) rotate(30deg);
+            }
+        }
+
+        .login-btn:hover {
+            background: linear-gradient(90deg, #60a5fa, #22d3ee);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(34, 211, 238, 0.3);
+        }
+
+        .login-btn:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(34, 211, 238, 0.2);
+        }
+
+        /* 链接样式 */
+        .link-area {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+        }
+
+        .link-area a {
+            color: #94a3b8;
+            font-size: 14px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .link-area a:hover {
+            color: #22d3ee;
+        }
+
+        /* 底部信息 */
+        .footer-info {
+            text-align: center;
+            margin-top: 30px;
+            color: rgba(148, 163, 184, 0.6);
+            font-size: 13px;
+        }
+
+        /* 装饰元素 */
+        .decor-element {
+            position: absolute;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(3, 102, 214, 0.3) 0%, rgba(3, 102, 214, 0) 70%);
+            z-index: 5;
+        }
+
+        .decor-1 {
+            width: 400px;
+            height: 400px;
+            top: -200px;
+            right: -100px;
+            animation: float 20s infinite ease-in-out;
+        }
+
+        .decor-2 {
+            width: 300px;
+            height: 300px;
+            bottom: -150px;
+            left: -100px;
+            background: radial-gradient(circle, rgba(34, 211, 238, 0.2) 0%, rgba(34, 211, 238, 0) 70%);
+            animation: float 25s infinite ease-in-out 2s;
+        }
+
+        @keyframes float {
+            0%, 100% {
+                transform: translateY(0) rotate(0deg);
+            }
+            50% {
+                transform: translateY(-30px) rotate(5deg);
+            }
+        }
+
+        /* 响应式调整 */
+        @media (max-width: 768px) {
+            .login-card {
+                padding: 25px;
+            }
+
+            .decor-1, .decor-2 {
+                transform: scale(0.7);
+            }
+        }
+    </style>
+</head>
+<body>
+<div id="app" class="login-container">
+    <!-- 网格背景 -->
+    <div class="grid-pattern"></div>
+
+    <!-- 装饰元素 -->
+    <div class="decor-element decor-1"></div>
+    <div class="decor-element decor-2"></div>
+
+    <!-- 登录卡片 -->
+    <div class="login-card">
+        <div class="login-title">
+            <h1>新疆警察学院培训动态数据管理平台</h1>
+        </div>
+
+        <el-form :model="loginForm" :rules="loginRules" ref="loginForm" label-width="70px">
+            <el-form-item label="用户名" prop="username">
+                <el-input
+                        v-model="loginForm.username"
+                        placeholder="请输入用户名"
+                        prefix-icon="el-icon-user"
+                        auto-complete="off"
+                ></el-input>
+            </el-form-item>
+
+            <el-form-item label="密码" prop="password">
+                <el-input
+                        v-model="loginForm.password"
+                        type="password"
+                        placeholder="请输入密码"
+                        prefix-icon="el-icon-lock"
+                        @keyup.enter.native="handleLogin"
+                        auto-complete="off"
+                ></el-input>
+            </el-form-item>
+
+            <el-form-item>
+                <el-button
+                        type="primary"
+                        class="login-btn"
+                        @click="handleLogin"
+                >
+                     登录
+                </el-button>
+            </el-form-item>
+        </el-form>
+
+        <div class="link-area">
+            <a href="#" @click.prevent="showDialog('忘记密码')">忘记密码?</a>
+            <a href="#" @click.prevent="showDialog('注册账号')">注册账号</a>
+        </div>
+
+        <div class="footer-info">
+            <p>© 2023 TechSystem 科技管理平台</p>
+        </div>
+    </div>
+
+    <!-- 提示对话框 -->
+    <el-dialog
+            :title="dialogTitle"
+            :visible.sync="dialogVisible"
+            width="30%"
+            :show-close="false"
+    >
+        <p>{{ dialogContent }}</p>
+        <span slot="footer" class="dialog-footer">
+        <el-button @click="dialogVisible = false">确定</el-button>
+      </span>
+    </el-dialog>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                // API基础路径，根据实际后端地址修改
+                apiBaseUrl: 'http://localhost:8080/api/auth',
+                loginForm: {
+                    username: '',
+                    password: ''
+                },
+                loginRules: {
+                    username: [
+                        { required: true, message: '请输入用户名', trigger: 'blur' }
+                    ],
+                    password: [
+                        { required: true, message: '请输入密码', trigger: 'blur' }
+                    ]
+                },
+                dialogVisible: false,
+                dialogTitle: '',
+                dialogContent: ''
+            };
+        },
+        created() {
+            // 添加键盘事件监听
+            document.addEventListener('keydown', this.handleKeyDown);
+        },
+        beforeDestroy() {
+            // 移除事件监听
+            document.removeEventListener('keydown', this.handleKeyDown);
+        },
+        methods: {
+            // 处理登录
+            handleLogin() {
+                this.$refs.loginForm.validate(async (valid) => {
+                    if (valid) {
+                        // 显示加载中状态
+                        const loadingInstance = this.$loading({
+                            lock: true,
+                            text: '登录中...',
+                            spinner: 'el-icon-loading',
+                            background: 'rgba(15, 23, 42, 0.7)'
+                        });
+
+                        try {
+                            // 调用登录接口
+                            const response = await fetch(`${this.apiBaseUrl}/login`, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify(this.loginForm)
+                            });
+
+                            // 读取响应内容
+                            const responseText = await response.text();
+                            let data;
+                            try {
+                                data = JSON.parse(responseText);
+                            } catch (e) {
+                                data = responseText;
+                            }
+
+                            if (response.ok) {
+                                // 登录成功处理
+                                this.$message({
+                                    message: '登录成功',
+                                    type: 'success'
+                                });
+
+                                // 存储令牌
+                                if (data.token) {
+                                    localStorage.setItem('accessToken', data.token);
+                                }
+                                if (data.refreshToken) {
+                                    localStorage.setItem('refreshToken', data.refreshToken);
+                                }
+
+                                // 登录成功后跳转到首页
+                                setTimeout(() => {
+                                    window.location.href = 'index.html'; // 替换为实际首页地址
+                                }, 1000);
+                            } else {
+                                // 登录失败处理
+                                this.$message.error(`登录失败: ${data.message || data || '未知错误'}`);
+                            }
+                        } catch (error) {
+                            this.$message.error(`网络错误: ${error.message}`);
+                        } finally {
+                            // 关闭加载状态
+                            loadingInstance.close();
+                        }
+                    } else {
+                        this.$message({
+                            message: '请完善登录信息',
+                            type: 'warning'
+                        });
+                        return false;
+                    }
+                });
+            },
+
+            // 显示对话框
+            showDialog(title) {
+                this.dialogTitle = title;
+                this.dialogContent = `${title}功能正在开发中...`;
+                this.dialogVisible = true;
+            },
+
+            // 处理键盘事件
+            handleKeyDown(e) {
+                // 按Enter键登录
+                if (e.key === 'Enter') {
+                    this.handleLogin();
+                }
+            }
+        }
+    });
+</script>
+</body>
+</html>

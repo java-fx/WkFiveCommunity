@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>JWT认证测试</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 min-h-screen">
+<div class="container mx-auto px-4 py-8 max-w-4xl">
+    <h1 class="text-3xl font-bold text-center mb-8 text-gray-800">Spring Security + JWT 测试工具</h1>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- 登录区域 -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">
+                <i class="fa fa-sign-in mr-2"></i>用户登录
+            </h2>
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label class="block text-gray-600 mb-1" for="username">用户名</label>
+                    <input type="text" id="username" value="test6"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-gray-600 mb-1" for="password">密码</label>
+                    <input type="password" id="password" value="123456"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <button type="submit"
+                        class="w-full bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 transition-colors">
+                    <i class="fa fa-key mr-1"></i>登录
+                </button>
+            </form>
+            <div id="loginResult" class="mt-4 hidden"></div>
+        </div>
+
+        <!-- 令牌信息 -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">
+                <i class="fa fa-id-card mr-2"></i>令牌信息
+            </h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-gray-600 mb-1">访问令牌</label>
+                    <textarea id="accessToken" rows="3" readonly
+                              class="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 text-sm"></textarea>
+                </div>
+                <div>
+                    <label class="block text-gray-600 mb-1">刷新令牌</label>
+                    <textarea id="refreshToken" rows="2" readonly
+                              class="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 text-sm"></textarea>
+                </div>
+                <button id="refreshTokenBtn"
+                        class="w-full bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600 transition-colors">
+                    <i class="fa fa-refresh mr-1"></i>刷新令牌
+                </button>
+            </div>
+        </div>
+
+        <!-- API测试区域 -->
+        <div class="bg-white rounded-lg shadow-md p-6 md:col-span-2">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">
+                <i class="fa fa-plug mr-2"></i>API测试
+            </h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                <button id="testPublicBtn"
+                        class="bg-gray-500 text-white py-2 px-4 rounded-md hover:bg-gray-600 transition-colors">
+                    测试公开接口
+                </button>
+                <button id="testUserBtn"
+                        class="bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 transition-colors">
+                    测试用户接口
+                </button>
+                <button id="testAdminBtn"
+                        class="bg-purple-500 text-white py-2 px-4 rounded-md hover:bg-purple-600 transition-colors">
+                    测试管理员接口
+                </button>
+            </div>
+            <div>
+                <label class="block text-gray-600 mb-1">API响应</label>
+                <pre id="apiResponse" class="w-full p-3 border border-gray-300 rounded-md bg-gray-50 text-sm overflow-auto max-h-40"></pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // API基础地址
+    const API_BASE_URL = 'http://localhost:8080/api';
+ //   const API_BASE_URL = 'http://192.168.78.199:8080/api';
+
+    // DOM元素
+    const loginForm = document.getElementById('loginForm');
+    const loginResult = document.getElementById('loginResult');
+    const accessTokenEl = document.getElementById('accessToken');
+    const refreshTokenEl = document.getElementById('refreshToken');
+    const refreshTokenBtn = document.getElementById('refreshTokenBtn');
+    const testPublicBtn = document.getElementById('testPublicBtn');
+    const testUserBtn = document.getElementById('testUserBtn');
+    const testAdminBtn = document.getElementById('testAdminBtn');
+    const apiResponseEl = document.getElementById('apiResponse');
+
+    // 显示结果
+    function showResult(element, message, isError = false) {
+        element.textContent = message;
+        element.className = `mt-4 p-3 rounded-md ${isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
+        element.classList.remove('hidden');
+    }
+
+    // 显示API响应
+    function showApiResponse(response, isError = false) {
+        apiResponseEl.textContent = typeof response === 'object'
+            ? JSON.stringify(response, null, 2)
+            : response;
+        apiResponseEl.className = `w-full p-3 border border-gray-300 rounded-md ${isError ? 'bg-red-50 text-red-700' : 'bg-gray-50'} text-sm overflow-auto max-h-40`;
+    }
+
+    // 登录处理
+    loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/auth/login`, {
+                method: 'POST',
+                mode: 'cors', // 启用跨域
+                credentials: 'include', // 携带Cookie（如果需要）
+                headers: {
+                    'Content-Type': 'application/json', // 必须设置为JSON类型
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ username, password }) // 确保是JSON字符串
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                // 登录成功，保存令牌
+                accessTokenEl.value = data.token;
+                refreshTokenEl.value = data.refreshToken;
+                showResult(loginResult, '登录成功！可以测试API了。');
+            } else {
+                showResult(loginResult, `登录失败: ${data.message || '未知错误'}`, true);
+            }
+        } catch (error) {
+            showResult(loginResult, `请求失败: ${error.message}`, true);
+        }
+    });
+
+    // 刷新令牌
+    refreshTokenBtn.addEventListener('click', async () => {
+        const refreshToken = refreshTokenEl.value;
+
+        if (!refreshToken) {
+            showResult(loginResult, '请先登录获取刷新令牌', true);
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+             //   body: JSON.stringify(refreshToken)
+                // 正确代码：用对象包裹刷新令牌
+                body: JSON.stringify({ refreshToken: refreshToken })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                accessTokenEl.value = data.token;
+                showResult(loginResult, '令牌刷新成功！');
+            } else {
+                showResult(loginResult, `令牌刷新失败: ${data.message || '未知错误'}`, true);
+            }
+        } catch (error) {
+            showResult(loginResult, `请求失败: ${error.message}`, true);
+        }
+    });
+
+    // 测试API
+    async function testApi(endpoint) {
+        const token = accessTokenEl.value;
+
+        if (!token) {
+            showApiResponse('请先登录获取令牌', true);
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            // 先读取为文本，避免流被多次读取
+            const responseText = await response.text();
+            let data;
+            try {
+                // 尝试解析为JSON
+                data = JSON.parse(responseText);
+            } catch (e) {
+                // 解析失败直接使用文本
+                data = responseText;
+            }
+
+            if (response.ok) {
+                showApiResponse(data);
+            } else {
+                showApiResponse(`请求失败 (${response.status}): ${data || '未知错误'}`, true);
+            }
+        } catch (error) {
+            showApiResponse(`请求失败: ${error.message}`, true);
+        }
+    }
+
+    // 绑定API测试按钮事件
+    testPublicBtn.addEventListener('click', () => testApi('/demo/public'));
+    testUserBtn.addEventListener('click', () => testApi('/demo/user'));
+    testAdminBtn.addEventListener('click', () => testApi('/demo/admin'));
+</script>
+</body>
+</html>

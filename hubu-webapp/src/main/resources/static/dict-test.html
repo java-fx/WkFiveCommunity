@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>字典管理测试工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+<div class="container mx-auto px-4 py-8 max-w-6xl">
+    <h1 class="text-3xl font-bold text-center mb-8 text-gray-800">字典管理测试工具</h1>
+
+    <!-- 操作区域 -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- 基础操作 -->
+            <div>
+                <h2 class="text-xl font-semibold mb-4 text-gray-700">
+                    <i class="fa fa-cogs mr-2"></i>基础操作
+                </h2>
+                <div class="space-y-3">
+                    <button id="reloadBtn" class="bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 transition-colors">
+                        <i class="fa fa-refresh mr-1"></i>刷新字典缓存
+                    </button>
+                    <button id="getAllBtn" class="bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600 transition-colors">
+                        <i class="fa fa-list mr-1"></i>获取所有字典项
+                    </button>
+                    <button id="getLastUpdateBtn" class="bg-purple-500 text-white py-2 px-4 rounded-md hover:bg-purple-600 transition-colors">
+                        <i class="fa fa-clock-o mr-1"></i>获取最后更新时间
+                    </button>
+                </div>
+            </div>
+
+            <!-- 查询操作 -->
+            <div>
+                <h2 class="text-xl font-semibold mb-4 text-gray-700">
+                    <i class="fa fa-search mr-2"></i>查询操作
+                </h2>
+
+                <div class="space-y-4">
+                    <!-- ID查询 -->
+                    <div>
+                        <label class="block text-gray-600 mb-1">根据ID查询</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="dictId" placeholder="输入字典ID"
+                                   class="flex-1 px-3 py-2 border border-gray-300 rounded-md">
+                            <button id="getByIdBtn" class="bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600">
+                                查询
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 类型+编码查询 -->
+                    <div>
+                        <label class="block text-gray-600 mb-1">根据类型和编码查询</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="lookupType" placeholder="类型"
+                                   class="flex-1 px-3 py-2 border border-gray-300 rounded-md">
+                            <input type="text" id="lookupCode" placeholder="编码"
+                                   class="flex-1 px-3 py-2 border border-gray-300 rounded-md">
+                            <button id="lookupByCodeBtn" class="bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600">
+                                查询
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 名称搜索 -->
+                    <div>
+                        <label class="block text-gray-600 mb-1">根据名称搜索</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="searchType" placeholder="类型(可选)"
+                                   class="flex-1 px-3 py-2 border border-gray-300 rounded-md">
+                            <input type="text" id="searchName" placeholder="名称"
+                                   class="flex-1 px-3 py-2 border border-gray-300 rounded-md">
+                            <button id="searchByNameBtn" class="bg-purple-500 text-white py-2 px-4 rounded-md hover:bg-purple-600">
+                                搜索
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 字典操作 -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+        <h2 class="text-xl font-semibold mb-4 text-gray-700">
+            <i class="fa fa-database mr-2"></i>字典项操作
+        </h2>
+
+        <div class="grid grid-cols-1 gap-4">
+            <div class="border border-gray-200 rounded-lg p-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-gray-600 mb-1" for="dictDid">字典ID</label>
+                        <input type="text" id="dictDid" placeholder="ID(更新时必填)"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-gray-600 mb-1" for="dictType">类型</label>
+                        <input type="text" id="dictType" placeholder="字典类型"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-gray-600 mb-1" for="dictHardCode">编码</label>
+                        <input type="text" id="dictHardCode" placeholder="字典编码"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-gray-600 mb-1" for="dictName">名称</label>
+                        <input type="text" id="dictName" placeholder="字典名称"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-gray-600 mb-1" for="dictPid">父ID</label>
+                        <input type="text" id="dictPid" placeholder="父字典ID"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-gray-600 mb-1" for="dictValue">值</label>
+                        <input type="text" id="dictValue" placeholder="字典值"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                </div>
+
+                <div class="mt-4 flex gap-2">
+                    <button id="addDictBtn" class="bg-green-500 text-white py-2 px-6 rounded-md hover:bg-green-600 transition-colors">
+                        <i class="fa fa-plus mr-1"></i>添加字典项
+                    </button>
+                    <button id="updateDictBtn" class="bg-blue-500 text-white py-2 px-6 rounded-md hover:bg-blue-600 transition-colors">
+                        <i class="fa fa-edit mr-1"></i>更新字典项
+                    </button>
+                    <button id="resetFormBtn" class="bg-gray-500 text-white py-2 px-6 rounded-md hover:bg-gray-600 transition-colors">
+                        <i class="fa fa-eraser mr-1"></i>重置表单
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 响应结果区域 -->
+    <div class="bg-white rounded-lg shadow-md p-6">
+        <h2 class="text-xl font-semibold mb-4 text-gray-700">
+            <i class="fa fa-response mr-2"></i>操作结果
+        </h2>
+        <div class="relative">
+            <pre id="responseResult" class="w-full p-4 border border-gray-300 rounded-md bg-gray-50 text-sm overflow-auto max-h-96"></pre>
+        </div>
+    </div>
+</div>
+
+<script>
+    // API基础地址
+    const API_BASE_URL = 'http://localhost:8080/api/dict';
+
+    // DOM元素
+    const responseResultEl = document.getElementById('responseResult');
+
+    // 显示结果
+    function showResult(data, isError = false) {
+        const text = typeof data === 'object'
+            ? JSON.stringify(data, null, 2)
+            : String(data);
+
+        responseResultEl.textContent = text;
+        responseResultEl.className = `w-full p-4 border rounded-md text-sm overflow-auto max-h-96 ${
+            isError ? 'bg-red-50 border-red-200 text-red-800' : 'bg-gray-50 border-gray-300'
+        }`;
+    }
+
+    // 基础请求方法
+    async function request(url, method = 'GET', data = null) {
+        try {
+            const options = {
+                method,
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            };
+
+            if (data) {
+                options.body = JSON.stringify(data);
+            }
+
+            const response = await fetch(url, options);
+            const result = await response.json();
+            return result;
+        } catch (error) {
+            console.error('请求错误:', error);
+            throw new Error(`请求失败: ${error.message}`);
+        }
+    }
+
+    // 绑定事件
+    document.addEventListener('DOMContentLoaded', () => {
+        // 刷新缓存
+        document.getElementById('reloadBtn').addEventListener('click', async () => {
+            try {
+                const result = await request(`${API_BASE_URL}/reload`, 'POST');
+                showResult(result);
+            } catch (error) {
+                showResult(error.message, true);
+            }
+        });
+
+        // 获取所有字典
+        document.getElementById('getAllBtn').addEventListener('click', async () => {
+            try {
+                const result = await request(`${API_BASE_URL}/all`);
+                showResult(result);
+            } catch (error) {
+                showResult(error.message, true);
+            }
+        });
+
+        // 获取最后更新时间
+        document.getElementById('getLastUpdateBtn').addEventListener('click', async () => {
+            try {
+                const result = await request(`${API_BASE_URL}/last-update`);
+                // 转换时间戳为可读性时间
+                if (result.status === 'SUCCESS' && typeof result.data === 'number') {
+                    result.data = {
+                        timestamp: result.data,
+                        datetime: new Date(result.data).toLocaleString()
+                    };
+                }
+                showResult(result);
+            } catch (error) {
+                showResult(error.message, true);
+            }
+        });
+
+        // 根据ID查询
+        document.getElementById('getByIdBtn').addEventListener('click', async () => {
+            const id = document.getElementById('dictId').value.trim();
+            if (!id) {
+                showResult('请输入字典ID', true);
+                return;
+            }
+
+            try {
+                const result = await request(`${API_BASE_URL}/get/${id}`);
+                showResult(result);
+            } catch (error) {
+                showResult(error.message, true);
+            }
+        });
+
+        // 根据类型和编码查询
+        document.getElementById('lookupByCodeBtn').addEventListener('click', async () => {
+            const type = document.getElementById('lookupType').value.trim();
+            const code = document.getElementById('lookupCode').value.trim();
+
+            if (!type || !code) {
+                showResult('类型和编码不能为空', true);
+                return;
+            }
+
+            try {
+                const result = await request(`${API_BASE_URL}/lookup?type=${encodeURIComponent(type)}&code=${encodeURIComponent(code)}`);
+                showResult(result);
+            } catch (error) {
+                showResult(error.message, true);
+            }
+        });
+
+        // 根据名称搜索
+        document.getElementById('searchByNameBtn').addEventListener('click', async () => {
+            const type = document.getElementById('searchType').value.trim();
+            const name = document.getElementById('searchName').value.trim();
+
+            if (!name) {
+                showResult('名称不能为空', true);
+                return;
+            }
+
+            try {
+                let url = `${API_BASE_URL}/search?name=${encodeURIComponent(name)}`;
+                if (type) {
+                    url += `&type=${encodeURIComponent(type)}`;
+                }
+                const result = await request(url);
+                showResult(result);
+            } catch (error) {
+                showResult(error.message, true);
+            }
+        });
+
+        // 添加字典项
+        document.getElementById('addDictBtn').addEventListener('click', async () => {
+            const dict = {
+                did: document.getElementById('dictDid').value.trim() || null,
+                type: document.getElementById('dictType').value.trim(),
+                hardCode: document.getElementById('dictHardCode').value.trim(),
+                name: document.getElementById('dictName').value.trim(),
+                pId: document.getElementById('dictPid').value.trim() || null,
+                value: document.getElementById('dictValue').value.trim() || null,
+                active: true // 默认激活
+            };
+
+            // 基本验证
+            if (!dict.type || !dict.hardCode || !dict.name) {
+                showResult('类型、编码和名称为必填项', true);
+                return;
+            }
+
+            try {
+                const result = await request(`${API_BASE_URL}/add`, 'POST', dict);
+                showResult(result);
+            } catch (error) {
+                showResult(error.message, true);
+            }
+        });
+
+        // 更新字典项
+        document.getElementById('updateDictBtn').addEventListener('click', async () => {
+            const dict = {
+                did: document.getElementById('dictDid').value.trim(),
+                type: document.getElementById('dictType').value.trim(),
+                hardCode: document.getElementById('dictHardCode').value.trim(),
+                name: document.getElementById('dictName').value.trim(),
+                pId: document.getElementById('dictPid').value.trim() || null,
+                value: document.getElementById('dictValue').value.trim() || null,
+                active: true
+            };
+
+            // 基本验证
+            if (!dict.did || !dict.type || !dict.hardCode || !dict.name) {
+                showResult('ID、类型、编码和名称为必填项', true);
+                return;
+            }
+
+            try {
+                const result = await request(`${API_BASE_URL}/update`, 'PUT', dict);
+                showResult(result);
+            } catch (error) {
+                showResult(error.message, true);
+            }
+        });
+
+        // 重置表单
+        document.getElementById('resetFormBtn').addEventListener('click', () => {
+            document.getElementById('dictDid').value = '';
+            document.getElementById('dictType').value = '';
+            document.getElementById('dictHardCode').value = '';
+            document.getElementById('dictName').value = '';
+            document.getElementById('dictPid').value = '';
+            document.getElementById('dictValue').value = '';
+            document.getElementById('lookupType').value = '';
+            document.getElementById('lookupCode').value = '';
+            document.getElementById('searchType').value = '';
+            document.getElementById('searchName').value = '';
+        });
+    });
+</script>
+</body>
+</html>

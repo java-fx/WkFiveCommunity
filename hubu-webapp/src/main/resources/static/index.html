@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学员信息综合管理系统</title>
+    <!-- 引入外部资源 -->
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui@2.15.13/lib/theme-chalk/index.css">
+    <script src="https://unpkg.com/element-ui@2.15.13/lib/index.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1890ff',
+                    },
+                },
+            }
+        }
+    </script>
+
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+        }
+    </style>
+
+    <style>
+        /* 基础样式重置 */
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 布局样式 */
+        .app-container {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* 表格样式优化 */
+        .el-table {
+            width: 100%;
+        }
+
+        /* 动画效果 */
+        .fade-enter-active, .fade-leave-active {
+            transition: opacity .5s;
+        }
+        .fade-enter, .fade-leave-to {
+            opacity: 0;
+        }
+    </style>
+</head>
+<body>
+<div id="app" class="app-container">
+    <!-- 顶部导航栏 -->
+    <el-header style="background-color: #1890ff; color: white; padding: 0 20px; height: 60px; line-height: 60px;">
+        <div class="flex justify-between items-center h-full">
+            <div class="flex items-center">
+                <i class="fas fa-users text-xl mr-2"></i>
+                <h1 class="text-lg font-bold">学员信息综合管理系统</h1>
+            </div>
+            <div class="flex items-center">
+                <el-badge :value="3" class="mr-4">
+                    <el-button icon="el-icon-bell" type="text" style="color: white;"></el-button>
+                </el-badge>
+                <el-dropdown>
+            <span class="flex items-center cursor-pointer">
+              <img src="https://picsum.photos/id/1005/40/40" alt="用户头像" class="w-8 h-8 rounded-full mr-2">
+              <span>管理员</span>
+              <i class="el-icon-arrow-down ml-1"></i>
+            </span>
+                    <el-dropdown-menu slot="dropdown">
+                        <el-dropdown-item>个人中心</el-dropdown-item>
+                        <el-dropdown-item>设置</el-dropdown-item>
+                        <el-dropdown-item divided>退出登录</el-dropdown-item>
+                    </el-dropdown-menu>
+                </el-dropdown>
+            </div>
+        </div>
+    </el-header>
+
+    <div class="main-content">
+        <!-- 侧边栏 -->
+        <el-aside width="200px" style="background-color: #ffffff; border-right: 1px solid #e6e6e6;">
+            <el-menu
+                    default-active="1"
+                    class="el-menu-vertical-demo"
+                    background-color="#ffffff"
+                    text-color="#333"
+                    active-text-color="#1890ff">
+                <el-menu-item index="1">
+                    <i class="fas fa-list-ul"></i>
+                    <span slot="title">学员列表</span>
+                </el-menu-item>
+                <el-menu-item index="2">
+                    <i class="fas fa-graduation-cap"></i>
+                    <span slot="title">培训管理</span>
+                </el-menu-item>
+                <el-menu-item index="3">
+                    <i class="fas fa-briefcase"></i>
+                    <span slot="title">职业信息</span>
+                </el-menu-item>
+                <el-menu-item index="4">
+                    <i class="fas fa-comments"></i>
+                    <span slot="title">互动记录</span>
+                </el-menu-item>
+                <el-menu-item index="5">
+                    <i class="fas fa-chart-pie"></i>
+                    <span slot="title">统计分析</span>
+                </el-menu-item>
+            </el-menu>
+        </el-aside>
+
+        <!-- 主内容区 -->
+        <el-main style="flex: 1; padding: 20px; overflow-y: auto; background-color: #f5f7fa;">
+            <!-- 搜索区域 -->
+            <el-card class="mb-4">
+                <el-form :inline="true" :model="searchForm">
+                    <el-form-item label="姓名">
+                        <el-input v-model="searchForm.name" placeholder="请输入姓名" clearable style="width: 180px;"></el-input>
+                    </el-form-item>
+                    <el-form-item label="国家">
+                        <el-select v-model="searchForm.country" placeholder="请选择国家" clearable style="width: 180px;">
+                            <el-option label="中国" value="中国"></el-option>
+                            <el-option label="美国" value="美国"></el-option>
+                            <el-option label="英国" value="英国"></el-option>
+                        </el-select>
+                    </el-form-item>
+                    <el-form-item label="职位">
+                        <el-input v-model="searchForm.position" placeholder="请输入职位" clearable style="width: 180px;"></el-input>
+                    </el-form-item>
+                    <el-form-item>
+                        <el-button type="primary" @click="handleSearch"><i class="fas fa-search mr-1"></i>查询</el-button>
+                        <el-button @click="resetSearch"><i class="fas fa-sync-alt mr-1"></i>重置</el-button>
+                    </el-form-item>
+                </el-form>
+            </el-card>
+
+            <!-- 操作按钮 -->
+            <div class="flex justify-between items-center mb-4">
+                <div>
+                    <el-button type="primary" @click="handleAddStudent">
+                        <i class="fas fa-plus mr-1"></i>新增学员
+                    </el-button>
+                    <el-button type="success" @click="handleBatchImport" style="margin-left: 10px;">
+                        <i class="fas fa-file-import mr-1"></i>批量导入
+                    </el-button>
+                </div>
+                <el-tag type="info">总记录数: {{ totalStudents }}</el-tag>
+            </div>
+
+            <!-- 学员列表 -->
+            <el-card>
+                <el-table
+                        :data="students"
+                        border
+                        stripe
+                        :loading="loading"
+                        @row-click="handleRowClick">
+                    <el-table-column type="selection" width="55"></el-table-column>
+                    <el-table-column prop="userId" label="学员ID" width="100" align="center"></el-table-column>
+                    <el-table-column label="头像" width="80" align="center">
+                        <template slot-scope="scope">
+                            <img :src="scope.row.baseInfo.photoUrl" alt="头像" class="w-10 h-10 rounded-full">
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="baseInfo.name" label="姓名" width="120"></el-table-column>
+                    <el-table-column prop="baseInfo.gender" label="性别" width="80" align="center">
+                        <template slot-scope="scope">
+                            <el-tag :type="scope.row.baseInfo.gender === '男' ? 'info' : 'warning'">
+                                {{ scope.row.baseInfo.gender }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="baseInfo.country" label="国家" width="120"></el-table-column>
+                    <el-table-column
+                            label="现任职位"
+                            width="160"
+                            :formatter="(row) => row.careerInfo && row.careerInfo.length ? row.careerInfo[0].position : ''">
+                    </el-table-column>
+                    <el-table-column label="培训记录" width="120" align="center">
+                        <template slot-scope="scope">
+                            <el-badge :value="scope.row.studentTrainingInfo.length" type="primary"></el-badge>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="友好程度" width="140" align="center">
+                        <template slot-scope="scope">
+                            <el-rate
+                                    v-model="scope.row.interactionInfo[0].friendlyRating"
+                                    disabled
+                                    max="5"
+                                    allow-half>
+                            </el-rate>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="操作" width="180" align="center">
+                        <template slot-scope="scope">
+                            <el-button
+                                    size="mini"
+                                    type="text"
+                                    @click="handleViewDetail(scope.row, $event)">
+                                查看
+                            </el-button>
+                            <el-button
+                                    size="mini"
+                                    type="text"
+                                    @click="handleEdit(scope.row, $event)">
+                                编辑
+                            </el-button>
+                            <el-button
+                                    size="mini"
+                                    type="text"
+                                    @click="handleArchive(scope.row, $event)">
+                                归档
+                            </el-button>
+                        </template>
+                    </el-table-column>
+                </el-table>
+
+                <!-- 分页 -->
+                <div class="mt-4 text-center">
+                    <el-pagination
+                            @size-change="handleSizeChange"
+                            @current-change="handleCurrentChange"
+                            :current-page="currentPage"
+                            :page-sizes="[10, 20, 50]"
+                            :page-size="pageSize"
+                            layout="total, sizes, prev, pager, next, jumper"
+                            :total="totalStudents">
+                    </el-pagination>
+                </div>
+            </el-card>
+        </el-main>
+    </div>
+
+    <!-- 学员详情对话框 -->
+    <el-dialog
+            :title="detailDialogTitle"
+            :visible.sync="detailDialogVisible"
+            width="80%"
+            :close-on-click-modal="false">
+
+        <div v-if="currentStudent.baseInfo">
+            <!-- 基础信息 -->
+            <el-card class="mb-4">
+                <div slot="header">
+                    <h3 style="margin: 0;"><i class="fas fa-id-card text-primary mr-2"></i>基础信息</h3>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 p-4">
+                    <div class="flex flex-col items-center">
+                        <img
+                                :src="currentStudent.baseInfo.photoUrl"
+                                alt="学员照片"
+                                class="w-48 h-48 object-cover rounded-lg mb-2 border border-gray-200">
+                        <el-tag>{{ currentStudent.baseInfo.country }}</el-tag>
+                    </div>
+
+                    <div class="col-span-1 md:col-span-2 space-y-3">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><strong>姓名：</strong>{{ currentStudent.baseInfo.name }}</div>
+                            <div><strong>性别：</strong>{{ currentStudent.baseInfo.gender }}</div>
+                            <div><strong>出生日期：</strong>{{ currentStudent.baseInfo.birthDate }}</div>
+                            <div><strong>年龄：</strong>{{ calculateAge(currentStudent.baseInfo.birthDate) }}</div>
+                            <div><strong>电话：</strong>{{ currentStudent.baseInfo.phone }}</div>
+                            <div><strong>邮箱：</strong>{{ currentStudent.baseInfo.email }}</div>
+                            <div><strong>证件类型：</strong>{{ currentStudent.baseInfo.idType }}</div>
+                            <div><strong>证件号码：</strong>{{ currentStudent.baseInfo.idNumber }}</div>
+                        </div>
+
+                        <div class="mt-4">
+                            <strong class="block mb-2">个人简介：</strong>
+                            <p class="bg-gray-50 p-3 rounded border border-gray-200">
+                                {{ currentStudent.baseInfo.introduction }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </el-card>
+
+            <!-- 培训信息 -->
+            <el-card class="mb-4">
+                <div slot="header" class="flex justify-between items-center">
+                    <h3 style="margin: 0;"><i class="fas fa-graduation-cap text-primary mr-2"></i>培训信息</h3>
+                    <el-button size="mini" type="primary">添加培训记录</el-button>
+                </div>
+
+                <el-table
+                        :data="currentStudent.studentTrainingInfo"
+                        border
+                        size="small">
+                    <el-table-column prop="trainingId" label="ID" width="60"></el-table-column>
+                    <el-table-column prop="trainingName" label="培训项目" width="200"></el-table-column>
+                    <el-table-column prop="institution" label="培训机构" width="160"></el-table-column>
+                    <el-table-column prop="startDate" label="开始日期" width="120"></el-table-column>
+                    <el-table-column prop="endDate" label="结束日期" width="120"></el-table-column>
+                    <el-table-column prop="score" label="成绩" width="100" align="center">
+                        <template slot-scope="scope">
+                            <el-progress :percentage="scope.row.score" stroke-width="8"></el-progress>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="status" label="状态" width="100" align="center">
+                        <template slot-scope="scope">
+                            <el-tag :type="scope.row.status === '已完成' ? 'success' : 'warning'">
+                                {{ scope.row.status }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </el-card>
+
+            <!-- 职业信息 -->
+            <el-card class="mb-4">
+                <div slot="header" class="flex justify-between items-center">
+                    <h3 style="margin: 0;"><i class="fas fa-briefcase text-primary mr-2"></i>职业信息</h3>
+                    <el-button size="mini" type="primary">添加职业经历</el-button>
+                </div>
+
+                <el-timeline>
+                    <el-timeline-item
+                            v-for="(career, index) in currentStudent.careerInfo"
+                            :key="index"
+                            :timestamp="`${career.startDate} - ${career.endDate || '至今'}`">
+                        <el-card>
+                            <h4 style="margin-top: 0;"><strong>{{ career.companyName }}</strong></h4>
+                            <p><strong>职位：</strong>{{ career.position }}</p>
+                            <p><strong>部门：</strong>{{ career.department }}</p>
+                            <p><strong>工作描述：</strong>{{ career.jobDesc }}</p>
+                        </el-card>
+                    </el-timeline-item>
+                </el-timeline>
+            </el-card>
+
+            <!-- 互动信息 -->
+            <el-card>
+                <div slot="header" class="flex justify-between items-center">
+                    <h3 style="margin: 0;"><i class="fas fa-comments text-primary mr-2"></i>互动信息</h3>
+                    <el-button size="mini" type="primary">添加互动记录</el-button>
+                </div>
+
+                <div class="mb-4">
+                    <strong>对华友好程度：</strong>
+                    <el-rate
+                            v-model="currentStudent.interactionInfo[0].friendlyRating"
+                            disabled
+                            max="5"
+                            allow-half style="margin-left: 10px;">
+                    </el-rate>
+                    <span class="ml-2 text-gray-600">
+              {{ getFriendlyRatingText(currentStudent.interactionInfo[0].friendlyRating) }}
+            </span>
+                </div>
+
+                <el-table
+                        :data="currentStudent.interactionInfo"
+                        border
+                        size="small">
+                    <el-table-column prop="interactionId" label="ID" width="60"></el-table-column>
+                    <el-table-column prop="interactionType" label="互动类型" width="120">
+                        <template slot-scope="scope">
+                            <el-tag :type="getInteractionTypeTagType(scope.row.interactionType)">
+                                {{ scope.row.interactionType }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="content" label="互动内容"></el-table-column>
+                    <el-table-column prop="createTime" label="互动时间" width="160"></el-table-column>
+                </el-table>
+            </el-card>
+        </div>
+
+        <div slot="footer">
+            <el-button @click="detailDialogVisible = false">关闭</el-button>
+            <el-button type="primary" @click="handleEditCurrentStudent">编辑</el-button>
+        </div>
+    </el-dialog>
+</div>
+
+<script>
+    // 确保DOM加载完成后初始化Vue
+    document.addEventListener('DOMContentLoaded', function() {
+        new Vue({
+            el: '#app',
+            data() {
+                return {
+                    // 搜索表单
+                    searchForm: {
+                        name: '',
+                        country: '',
+                        position: ''
+                    },
+
+                    // 表格数据
+                    students: [],
+                    totalStudents: 0,
+                    currentPage: 1,
+                    pageSize: 10,
+                    loading: false,
+
+                    // 详情对话框
+                    detailDialogVisible: false,
+                    detailDialogTitle: '学员详情',
+                    currentStudent: {}
+                }
+            },
+
+            methods: {
+                // 加载学员数据
+                loadStudents() {
+                    this.loading = true;
+
+                    // 模拟API请求延迟
+                    setTimeout(() => {
+                        this.students = [
+                            {
+                                userId: 'S2023001',
+                                baseInfo: {
+                                    name: '张明',
+                                    gender: '男',
+                                    birthDate: '1985-06-12',
+                                    phone: '13800138000',
+                                    email: 'zhangming@example.com',
+                                    country: '中国',
+                                    idType: '身份证',
+                                    idNumber: '110101198506121234',
+                                    photoUrl: 'https://picsum.photos/id/1012/200/200',
+                                    introduction: '张明拥有15年的企业管理经验，曾在多家知名企业担任高管职务，擅长战略规划和团队管理。'
+                                },
+                                studentTrainingInfo: [
+                                    {
+                                        trainingId: 'TR001',
+                                        trainingName: '高级领导力培训',
+                                        institution: '国际管理学院',
+                                        startDate: '2023-03-15',
+                                        endDate: '2023-04-15',
+                                        score: 92,
+                                        status: '已完成'
+                                    },
+                                    {
+                                        trainingId: 'TR002',
+                                        trainingName: '数字化转型策略',
+                                        institution: '科技研究院',
+                                        startDate: '2023-07-01',
+                                        endDate: '2023-07-15',
+                                        score: 88,
+                                        status: '已完成'
+                                    }
+                                ],
+                                careerInfo: [
+                                    {
+                                        companyName: '未来科技有限公司',
+                                        position: '首席执行官',
+                                        department: '总经办',
+                                        startDate: '2020-05-01',
+                                        endDate: '',
+                                        jobDesc: '负责公司整体战略规划和业务发展'
+                                    },
+                                    {
+                                        companyName: '创新集团',
+                                        position: '副总裁',
+                                        department: '战略部',
+                                        startDate: '2015-03-01',
+                                        endDate: '2020-04-30',
+                                        jobDesc: '负责集团战略规划和市场拓展'
+                                    }
+                                ],
+                                interactionInfo: [
+                                    {
+                                        interactionId: 'IN001',
+                                        interactionType: '会议交流',
+                                        content: '讨论了未来合作计划，对合作前景表示乐观',
+                                        createTime: '2023-08-10 14:30:00',
+                                        friendlyRating: 5
+                                    }
+                                ]
+                            },
+                            {
+                                userId: 'S2023002',
+                                baseInfo: {
+                                    name: '李娜',
+                                    gender: '女',
+                                    birthDate: '1990-03-25',
+                                    phone: '13900139000',
+                                    email: 'lina@example.com',
+                                    country: '中国',
+                                    idType: '身份证',
+                                    idNumber: '310101199003255678',
+                                    photoUrl: 'https://picsum.photos/id/1027/200/200',
+                                    introduction: '李娜是人工智能领域的专家，拥有多项专利，曾在国际会议上发表多篇论文。'
+                                },
+                                studentTrainingInfo: [
+                                    {
+                                        trainingId: 'TR003',
+                                        trainingName: '人工智能前沿技术',
+                                        institution: '人工智能研究院',
+                                        startDate: '2023-01-10',
+                                        endDate: '2023-02-10',
+                                        score: 95,
+                                        status: '已完成'
+                                    }
+                                ],
+                                careerInfo: [
+                                    {
+                                        companyName: '智慧医疗科技',
+                                        position: '技术总监',
+                                        department: '研发部',
+                                        startDate: '2018-08-01',
+                                        endDate: '',
+                                        jobDesc: '负责AI医疗产品的研发和技术团队管理'
+                                    }
+                                ],
+                                interactionInfo: [
+                                    {
+                                        interactionId: 'IN003',
+                                        interactionType: '学术交流',
+                                        content: '参加人工智能论坛并发表演讲，分享了最新研究成果',
+                                        createTime: '2023-06-15 10:00:00',
+                                        friendlyRating: 4.5
+                                    }
+                                ]
+                            },
+                            {
+                                userId: 'S2023003',
+                                baseInfo: {
+                                    name: 'John Smith',
+                                    gender: '男',
+                                    birthDate: '1988-11-05',
+                                    phone: '+1-555-1234567',
+                                    email: 'john.smith@example.com',
+                                    country: '美国',
+                                    idType: '护照',
+                                    idNumber: 'US12345678',
+                                    photoUrl: 'https://picsum.photos/id/1025/200/200',
+                                    introduction: 'John Smith has over 10 years of experience in international trade.'
+                                },
+                                studentTrainingInfo: [
+                                    {
+                                        trainingId: 'TR004',
+                                        trainingName: '中美贸易政策解读',
+                                        institution: '国际经贸学院',
+                                        startDate: '2023-04-01',
+                                        endDate: '2023-04-15',
+                                        score: 85,
+                                        status: '已完成'
+                                    }
+                                ],
+                                careerInfo: [
+                                    {
+                                        companyName: 'Global Trade Inc.',
+                                        position: 'Asia Pacific Director',
+                                        department: 'International Department',
+                                        startDate: '2017-06-01',
+                                        endDate: '',
+                                        jobDesc: 'Responsible for business development in Asia Pacific region'
+                                    }
+                                ],
+                                interactionInfo: [
+                                    {
+                                        interactionId: 'IN004',
+                                        interactionType: '商务洽谈',
+                                        content: 'Discussed potential cooperation projects in new energy field',
+                                        createTime: '2023-08-05 16:45:00',
+                                        friendlyRating: 4
+                                    }
+                                ]
+                            }
+                        ];
+
+                        this.totalStudents = 25;
+                        this.loading = false;
+                    }, 500);
+                },
+
+                // 搜索
+                handleSearch() {
+                    this.currentPage = 1;
+                    this.loadStudents();
+                },
+
+                // 重置搜索
+                resetSearch() {
+                    this.searchForm = {
+                        name: '',
+                        country: '',
+                        position: ''
+                    };
+                    this.currentPage = 1;
+                    this.loadStudents();
+                },
+
+                // 分页事件
+                handleSizeChange(val) {
+                    this.pageSize = val;
+                    this.loadStudents();
+                },
+
+                handleCurrentChange(val) {
+                    this.currentPage = val;
+                    this.loadStudents();
+                },
+
+                // 行点击查看详情
+                handleRowClick(row) {
+                    this.showStudentDetail(row);
+                },
+
+                // 查看详情
+                handleViewDetail(row, event) {
+                    event.stopPropagation();
+                    this.showStudentDetail(row);
+                },
+
+                // 显示学员详情
+                showStudentDetail(student) {
+                    this.currentStudent = JSON.parse(JSON.stringify(student));
+                    this.detailDialogTitle = `学员详情 - ${student.baseInfo.name}`;
+                    this.detailDialogVisible = true;
+                },
+
+                // 计算年龄
+                calculateAge(birthDate) {
+                    if (!birthDate) return '';
+                    const birth = new Date(birthDate);
+                    const now = new Date();
+                    let age = now.getFullYear() - birth.getFullYear();
+                    const monthDiff = now.getMonth() - birth.getMonth();
+                    if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birth.getDate())) {
+                        age--;
+                    }
+                    return age + '岁';
+                },
+
+                // 获取友好程度文本
+                getFriendlyRatingText(rating) {
+                    if (rating >= 4.5) return '非常友好';
+                    if (rating >= 3.5) return '友好';
+                    if (rating >= 2.5) return '一般';
+                    if (rating >= 1.5) return '冷淡';
+                    return '不友好';
+                },
+
+                // 获取互动类型标签样式
+                getInteractionTypeTagType(type) {
+                    switch(type) {
+                        case '会议交流': return 'primary';
+                        case '邮件往来': return 'info';
+                        case '学术交流': return 'success';
+                        case '商务洽谈': return 'warning';
+                        default: return 'default';
+                    }
+                },
+
+                // 新增学员
+                handleAddStudent() {
+                    this.$message.success('新增学员功能待实现');
+                },
+
+                // 批量导入
+                handleBatchImport() {
+                    this.$message.success('批量导入功能待实现');
+                },
+
+                // 编辑学员
+                handleEdit(row, event) {
+                    event.stopPropagation();
+                    this.$message.success(`编辑学员 ${row.baseInfo.name} 功能待实现`);
+                },
+
+                // 归档学员
+                handleArchive(row, event) {
+                    event.stopPropagation();
+                    this.$confirm(`确定要归档学员 ${row.baseInfo.name} 吗?`, '提示', {
+                        confirmButtonText: '确定',
+                        cancelButtonText: '取消',
+                        type: 'warning'
+                    }).then(() => {
+                        this.$message.success('学员已归档');
+                    }).catch(() => {
+                        this.$message.info('已取消归档');
+                    });
+                },
+
+                // 编辑当前学员
+                handleEditCurrentStudent() {
+                    this.$message.success(`编辑学员 ${this.currentStudent.baseInfo.name} 功能待实现`);
+                }
+            },
+
+            // 初始化加载数据
+            mounted() {
+                this.loadStudents();
+            }
+        });
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,377 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hubu.mapper.UserMapper">
+
+    <!-- 通用查询映射结果 -->
+    <resultMap id="BaseResultMap" type="com.hubu.entity.User">
+        <id column="id" property="id" />
+        <result column="login_name" property="loginName" />
+        <result column="nick_name" property="nickName" />
+        <result column="icon" property="icon" />
+        <result column="password" property="password" />
+        <result column="salt" property="salt" />
+        <result column="tel" property="tel" />
+        <result column="email" property="email" />
+        <result column="locked" property="locked" />
+        <result column="create_date" property="createDate" />
+        <result column="create_by" property="createId" />
+        <result column="update_date" property="updateDate" />
+        <result column="update_by" property="updateId" />
+        <result column="remarks" property="remarks" />
+        <result column="del_flag" property="delFlag" />
+        <result column="is_admin" property="adminUser" />
+        <result column="login_failure_count" property="loginFailureCount" />
+        <result column="lock_time" property="lockTime" />
+        <result column="last_login_time" property="lastLoginTime" />
+    </resultMap>
+
+    <resultMap id="UserWithRelationsResultMap" type="com.hubu.entity.User" extends="BaseResultMap">
+        <!-- 角色信息集合 -->
+        <collection property="roleList" ofType="com.hubu.entity.Role">
+            <id column="id" property="id" />
+            <result column="name" property="name" />
+            <result column="code" property="code" />
+            <result column="description" property="description" />
+            <result column="status" property="status" />
+            <result column="create_date" property="createDate" />
+            <result column="create_by" property="createBy" />
+            <result column="update_date" property="updateDate" />
+            <result column="update_by" property="updateBy" />
+            <result column="remarks" property="remarks" />
+            <result column="del_flag" property="delFlag" />
+        </collection>
+
+        <!-- 权限信息集合 -->
+        <collection property="permissionsList" ofType="com.hubu.entity.Permission">
+            <id column="id" property="id" />
+            <result column="name" property="name" />
+            <result column="resource" property="resource" />
+            <result column="create_by" property="createId" />
+            <result column="create_date" property="createDate" />
+            <result column="update_by" property="updateId" />
+            <result column="update_date" property="updateDate" />
+            <result column="remarks" property="remarks" />
+            <result column="del_flag" property="delFlag" />
+        </collection>
+
+        <!-- 菜单信息集合 -->
+        <collection property="menuList" ofType="com.hubu.entity.Menu">
+            <id column="id" property="id" />
+            <result column="menu_name" property="menuName" />
+            <result column="menu_value" property="menuValue" />
+            <result column="source" property="source" />
+            <result column="parent_id" property="parentId" />
+            <result column="level" property="level" />
+            <result column="parent_ids" property="parentIds" />
+            <result column="sort" property="sort" />
+            <result column="url" property="url" />
+            <result column="target" property="target" />
+            <result column="icon" property="icon" />
+            <result column="bg_color" property="bgColor" />
+            <result column="is_show" property="shows" />
+            <result column="is_active" property="active" />
+            <result column="permission" property="permission" />
+            <result column="create_by" property="createId" />
+            <result column="create_date" property="createDate" />
+            <result column="update_by" property="updateId" />
+            <result column="update_date" property="updateDate" />
+            <result column="remarks" property="remarks" />
+            <result column="del_flag" property="delFlag" />
+        </collection>
+    </resultMap>
+
+    <!-- 通用查询结果列 -->
+    <sql id="Base_Column_List">
+        id, login_name, nick_name, icon, password, salt, tel, email, locked, create_date, create_by, update_date,
+        update_by, remarks, del_flag, is_admin,  login_failure_count, lock_time,last_login_time
+    </sql>
+
+    <!-- 根据用户ID查询用户及关联信息 -->
+    <!-- 根据用户ID查询用户及关联信息 -->
+    <select id="selectUserWithRelations" parameterType="java.lang.Integer" resultMap="UserWithRelationsResultMap">
+        SELECT
+            u.*,
+            -- 角色表字段（添加角色表前缀别名，避免与其他表冲突）
+            r.id AS r_id,
+            r.name AS r_name,
+            r.code AS r_code,
+            r.description AS r_description,
+            r.status AS r_status,
+            r.create_date AS r_create_date,
+            r.create_by AS r_create_by,
+            r.update_date AS r_update_date,
+            r.update_by AS r_update_by,
+            r.remarks AS r_remarks,
+            r.del_flag AS r_del_flag,
+
+            -- 权限表字段（添加权限表前缀别名）
+            p.id AS p_id,
+            p.name AS p_name,
+            p.resource AS p_resource,
+            p.create_by AS p_create_by,
+            p.create_date AS p_create_date,
+            p.update_by AS p_update_by,
+            p.update_date AS p_update_date,
+            p.remarks AS p_remarks,
+            p.del_flag AS p_del_flag,
+
+            -- 菜单表字段（添加菜单表前缀别名）
+            m.id AS m_id,
+            m.menu_name AS m_menu_name,
+            m.menu_value AS m_menu_value,
+            m.source AS m_source,
+            m.parent_id AS m_parent_id,
+            m.level AS m_level,
+            m.parent_ids AS m_parent_ids,
+            m.sort AS m_sort,
+            m.url AS m_url,
+            m.target AS m_target,
+            m.icon AS m_icon,
+            m.bg_color AS m_bg_color,
+            m.is_show AS m_is_show,
+            m.is_active AS m_is_active,
+            m.permission AS m_permission,
+            m.create_by AS m_create_by,
+            m.create_date AS m_create_date,
+            m.update_by AS m_update_by,
+            m.update_date AS m_update_date,
+            m.remarks AS m_remarks,
+            m.del_flag AS m_del_flag
+        FROM sys_user u
+                 LEFT JOIN user_role ur ON u.id = ur.user_id
+                 LEFT JOIN sys_role r ON ur.role_id = r.id
+                 LEFT JOIN user_permission up ON u.id = up.user_id
+                 LEFT JOIN sys_permission p ON up.permission_id = p.id
+                 LEFT JOIN user_menu um ON u.id = um.user_id
+                 LEFT JOIN sys_menu m ON um.menu_id = m.id
+        WHERE u.id = #{userId}
+    </select>
+
+
+    <!-- 根据用户ID查询用户及关联信息 -->
+    <select id="selectUserWithRelationsByName" parameterType="java.lang.String" resultMap="UserWithRelationsResultMap">
+        SELECT
+            u.*,
+            -- 角色表字段（添加角色表前缀别名，避免与其他表冲突）
+            r.id AS r_id,
+            r.name AS r_name,
+            r.code AS r_code,
+            r.description AS r_description,
+            r.status AS r_status,
+            r.create_date AS r_create_date,
+            r.create_by AS r_create_by,
+            r.update_date AS r_update_date,
+            r.update_by AS r_update_by,
+            r.remarks AS r_remarks,
+            r.del_flag AS r_del_flag,
+
+            -- 权限表字段（添加权限表前缀别名）
+            p.id AS p_id,
+            p.name AS p_name,
+            p.resource AS p_resource,
+            p.create_by AS p_create_by,
+            p.create_date AS p_create_date,
+            p.update_by AS p_update_by,
+            p.update_date AS p_update_date,
+            p.remarks AS p_remarks,
+            p.del_flag AS p_del_flag,
+
+            -- 菜单表字段（添加菜单表前缀别名）
+            m.id AS m_id,
+            m.menu_name AS m_menu_name,
+            m.menu_value AS m_menu_value,
+            m.source AS m_source,
+            m.parent_id AS m_parent_id,
+            m.level AS m_level,
+            m.parent_ids AS m_parent_ids,
+            m.sort AS m_sort,
+            m.url AS m_url,
+            m.target AS m_target,
+            m.icon AS m_icon,
+            m.bg_color AS m_bg_color,
+            m.is_show AS m_is_show,
+            m.is_active AS m_is_active,
+            m.permission AS m_permission,
+            m.create_by AS m_create_by,
+            m.create_date AS m_create_date,
+            m.update_by AS m_update_by,
+            m.update_date AS m_update_date,
+            m.remarks AS m_remarks,
+            m.del_flag AS m_del_flag
+        FROM sys_user u
+                 LEFT JOIN user_role ur ON u.id = ur.user_id
+                 LEFT JOIN sys_role r ON ur.role_id = r.id
+                 LEFT JOIN user_permission up ON u.id = up.user_id
+                 LEFT JOIN sys_permission p ON up.permission_id = p.id
+                 LEFT JOIN user_menu um ON u.id = um.user_id
+                 LEFT JOIN sys_menu m ON um.menu_id = m.id
+        WHERE u.login_name = #{loginName}
+    </select>
+
+    <select id="selectUsersWithRelations" parameterType="java.util.List" resultMap="UserWithRelationsResultMap">
+        SELECT
+        u.*,
+        r.id AS role_id, r.name AS role_name, r.code AS role_code, r.description AS role_description,
+        p.id AS permission_id, p.name AS permission_name, p.code AS permission_code,
+        m.id AS menu_id, m.menu_name, m.url, m.icon, m.parent_id, m.level
+        FROM sys_user u
+        LEFT JOIN user_role ur ON u.id = ur.user_id
+        LEFT JOIN sys_role r ON ur.role_id = r.id
+        LEFT JOIN user_permission up ON u.id = up.user_id
+        LEFT JOIN sys_permission p ON up.permission_id = p.id
+        LEFT JOIN user_menu um ON u.id = um.user_id
+        LEFT JOIN sys_menu m ON um.menu_id = m.id
+        WHERE u.id IN
+        <foreach collection="userIds" item="userId" open="(" separator="," close=")">
+            #{userId}
+        </foreach>
+    </select>
+
+
+    <!-- 查询所有用户信息 -->
+    <select id="selectAll" resultType="com.hubu.entity.User">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM sys_user
+    </select>
+
+    <!-- 查询所有用户信息 -->
+    <select id="findByLoginName" resultType="com.hubu.entity.User">
+        SELECT
+            *
+        FROM sys_user WHERE login_name= #{loginName}
+    </select>
+
+    <insert id="addOrUpdate" >
+        <selectKey keyProperty="count" resultType="int" order="BEFORE">
+            select count(*) from sys_user where id = #{id}
+        </selectKey>
+        <if test="count > 0">
+            UPDATE `sys_user`
+            SET
+            `login_name`=#{loginName},
+            `nick_name`=#{nickName},
+            `icon`=#{icon},
+            `password`=#{password},
+            `salt`=#{salt},
+            `tel`=#{tel},
+            `email`=#{email},
+            `locked`=#{locked},
+            `create_date`=#{createDate},
+            `create_by`=#{createId},
+            `update_date`=#{updateDate},
+            `update_by`=#{updateId},
+            `remarks`=#{remarks},
+            `del_flag`=#{delFlag},
+            `is_admin`=#{adminUser},
+            `login_failure_count`=#{loginFailureCount},
+            `lock_time`=#{lockTime,jdbcType=TIMESTAMP}
+            WHERE id = #{id}
+        </if>
+        <if test="count==0">
+            INSERT INTO `sys_user`
+            (`id`,
+            `login_name`,
+            `nick_name`,
+            `icon`,
+            `password`,
+            `salt`,
+            `tel`,
+            `email`,
+            `locked`,
+            `create_date`,
+            `create_by`,
+            `update_date`,
+            `update_by`,
+            `remarks`,
+            `del_flag`,
+            `is_admin`,
+            `login_failure_count`,
+            `lock_time`
+            )
+            VALUES (
+            #{id, jdbcType=VARCHAR},
+            #{loginName, jdbcType=VARCHAR},
+            #{nickName, jdbcType=VARCHAR},
+            #{icon, jdbcType=VARCHAR},
+            #{password, jdbcType=VARCHAR},
+            #{salt, jdbcType=VARCHAR},
+            #{tel, jdbcType=VARCHAR},
+            #{email, jdbcType=VARCHAR},
+            #{locked,jdbcType=BIT},
+            #{createDate, jdbcType=VARCHAR},
+            #{createId, jdbcType=INTEGER},
+            #{updateDate, jdbcType=VARCHAR},
+            #{updateId, jdbcType=INTEGER},
+            #{remarks, jdbcType=VARCHAR},
+            #{delFlag, jdbcType=BIT},
+            #{adminUser, jdbcType=BIT},
+            #{loginFailureCount},
+            #{lockTime,jdbcType=TIMESTAMP}
+            )
+        </if>
+    </insert>
+
+    <!-- 增加登录失败次数 -->
+    <update id="incrementLoginFailureCount" parameterType="java.lang.String">
+        UPDATE sys_user
+        SET login_failure_count = login_failure_count + 1
+        WHERE login_name = #{loginName}
+    </update>
+
+    <!-- 重置登录失败次数 -->
+    <update id="resetLoginFailureCount" parameterType="java.lang.String">
+        UPDATE sys_user
+        SET login_failure_count = 0, lock_time = null
+        WHERE login_name = #{loginName}
+    </update>
+
+    <!-- 锁定账号 -->
+    <update id="lockAccount">
+        UPDATE sys_user
+        SET locked = true, lock_time = #{lockTime}
+        WHERE login_name = #{loginName}
+    </update>
+
+    <!-- 锁定账号 -->
+    <update id="unLockAccount">
+        UPDATE sys_user
+        SET locked = false, login_failure_count = 0
+        WHERE login_name = #{loginName}
+    </update>
+
+    <!-- 锁定账号 -->
+    <update id="updateLastLoginTime">
+        UPDATE sys_user
+        SET last_login_time =  #{lastLoginTime}
+        WHERE id = #{id}
+    </update>
+
+
+    <!-- 根据ID更新用户信息 -->
+    <update id="updateById">
+        UPDATE sys_user
+        <set>
+            <if test="user.loginName != null">`login_name`=#{user.loginName},</if>
+            <if test="user.nickName != null">`nick_name`=#{user.nickName},</if>
+            <if test="user.password != null">`password`=#{user.password},</if>
+            <if test="user.salt != null">`salt`=#{user.salt},</if>
+            <if test="user.tel != null">`tel`=#{user.tel},</if>
+            <if test="user.email != null">`email`=#{user.email},</if>
+            <if test="user.locked != null">`locked`=#{user.locked},</if>
+            <if test="user.createDate != null">`create_date`=#{user.createDate},</if>
+            <if test="user.createId != null">`create_by`=#{user.createId},</if>
+            <if test="user.updateDate != null">`update_date`=#{user.updateDate},</if>
+            <if test="user.updateId != null">`update_by`=#{user.updateId},</if>
+            <if test="user.remarks != null">`remarks`=#{user.remarks},</if>
+            <if test="user.delFlag != null">`del_flag`=#{user.delFlag},</if>
+            <if test="user.adminUser != null">`is_admin`=#{user.adminUser},</if>
+            <if test="user.loginFailureCount != null">`login_failure_count`=#{user.loginFailureCount},</if>
+            <if test="user.lockTime != null">`lock_time`=#{user.lockTime,jdbcType=TIMESTAMP},</if>
+            <if test="user.lastLoginTime != null">`last_login_time`=#{user.lastLoginTime,jdbcType=TIMESTAMP},</if>
+        </set>
+        WHERE id = #{user.id}
+    </update>
+
+
+</mapper>

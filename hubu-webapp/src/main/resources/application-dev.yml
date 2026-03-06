@@ -1,0 +1,30 @@
+# 开发环境（Windows）特有配置
+file:
+  temp-path: d://test/data/temp/course  # Windows路径
+  course-resource-path: d://test/data/resources/courses
+  max-size: 104857600  # 100MB
+  storage:
+    base-path: d://test/usr/xj-data  # Windows存储路径
+  temp:
+    chunk-path: d://test/usr/xj-data/temp  # Windows分片临时路径
+
+# 开发环境启用Swagger
+# 开发环境启用Swagger（适配springdoc-openapi-starter-webmvc-ui 2.8.11）
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v1/api-docs
+    format: yaml # 关键：强制生成YAML格式的OpenAPI文档，Swagger-UI渲染更友好
+  swagger-ui:
+    path: /swagger-ui.html # 自定义Swagger-UI访问路径
+    disable-swagger-default-url: true # 禁用默认根路径
+    locale: zh-CN # 中文界面
+    display-request-duration: true # 显示请求耗时
+    doc-expansion: none # 文档默认折叠，可选：full（展开）
+  packages-to-scan: com.hubu # 扫描接口所在包
+  paths-to-match: /** # 匹配所有接口路径（2.8.11需显式指定）
+
+
+myself:
+  cross:
+    allowed-origins: http://localhost:8080,http://124.221.95.156:8090,http://124.221.95.156:9000

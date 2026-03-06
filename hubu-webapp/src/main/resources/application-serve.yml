@@ -1,0 +1,21 @@
+# 生产环境（Linux）特有配置
+file:
+  temp-path: /var/data/temp/course  # Linux路径
+  course-resource-path: /var/data/resources/courses
+  max-size: 104857600  # 100MB
+  storage:
+    base-path: /var/xj-data  # Linux存储路径
+  temp:
+    chunk-path: /var/xj-data/temp  # Linux分片临时路径
+
+# 生产环境禁用Swagger
+springdoc:
+  api-docs:
+    enabled: false  # 关闭API文档
+  swagger-ui:
+    enabled: false  # 关闭Swagger UI
+
+myself:
+  cross:
+   # allowed-origins: http://124.221.95.156:8090,http://124.221.95.156:9000  # 生产环境仅保留服务器域名
+    allowed-origins: http://localhost:8080,http://localhost:80,http://localhost,http://127.0.1:8080,http://192.168.1.3:8080

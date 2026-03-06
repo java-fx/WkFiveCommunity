@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hubu.mapper.InfoPostMapper">
+
+    <select id="selectPublished" resultType="com.hubu.entity.InfoPost">
+        SELECT
+        id, type, title, summary, author,
+        cover_url AS coverUrl,
+        link_url AS linkUrl,
+        publish_date AS publishDate,
+        expire_date AS expireDate,
+        priority, sticky, status
+        FROM info_post
+        WHERE status = 1
+        <if test="type != null and type != '' and type != 'all'">
+            AND type = #{type}
+        </if>
+        AND (expire_date IS NULL OR expire_date >= CURDATE())
+        ORDER BY sticky DESC, priority DESC, publish_date DESC, id DESC
+    </select>
+
+    <select id="selectById" resultType="com.hubu.entity.InfoPost">
+        SELECT
+            id, type, title, summary, content, author,
+            cover_url AS coverUrl,
+            link_url AS linkUrl,
+            publish_date AS publishDate,
+            expire_date AS expireDate,
+            priority, sticky, status
+        FROM info_post
+        WHERE id = #{id}
+            LIMIT 1
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO info_post
+        (type, title, summary, content, author, cover_url, link_url,
+         publish_date, expire_date, priority, sticky, status)
+        VALUES
+            (#{type}, #{title}, #{summary}, #{content}, #{author}, #{coverUrl}, #{linkUrl},
+             #{publishDate}, #{expireDate}, #{priority}, #{sticky}, #{status})
+    </insert>
+
+    <update id="update">
+        UPDATE info_post
+        SET
+            type=#{type},
+            title=#{title},
+            summary=#{summary},
+            content=#{content},
+            author=#{author},
+            cover_url=#{coverUrl},
+            link_url=#{linkUrl},
+            publish_date=#{publishDate},
+            expire_date=#{expireDate},
+            priority=#{priority},
+            sticky=#{sticky},
+            status=#{status}
+        WHERE id=#{id}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE info_post
+        SET status=#{status}
+        WHERE id=#{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM info_post WHERE id=#{id}
+    </delete>
+
+    <select id="selectAllAdmin" resultType="com.hubu.entity.InfoPost">
+        SELECT * FROM info_post ORDER BY id DESC
+    </select>
+
+</mapper>
+

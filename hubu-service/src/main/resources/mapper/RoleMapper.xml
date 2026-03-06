@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hubu.mapper.RoleMapper">
+
+  <!-- 通用查询映射结果 -->
+  <resultMap id="BaseResultMap" type="com.hubu.entity.Role">
+    <id column="id" property="id" />
+    <result column="name" property="name" />
+    <result column="code" property="code" />
+    <result column="description" property="description" />
+    <result column="status" property="status" />
+    <result column="create_date" property="createDate" />
+    <result column="create_by" property="createBy" />
+    <result column="update_date" property="updateDate" />
+    <result column="update_by" property="updateBy" />
+    <result column="remarks" property="remarks" />
+    <result column="del_flag" property="delFlag" />
+  </resultMap>
+
+  <!-- 通用查询结果列 -->
+  <sql id="Base_Column_List">
+      id, name,code, description,status,create_date, create_by, update_date, update_by, remarks, del_flag
+   </sql>
+
+  <insert id="addOrUpdate" >
+    <selectKey keyProperty="count" resultType="int" order="BEFORE">
+      select count(*) from sys_role where id = #{id}
+    </selectKey>
+    <if test="count > 0">
+      UPDATE `sys_role`
+      SET
+      `name`=#{name},
+      `code`=#{code},
+      `description`=#{description},
+      `status`=#{status},
+      `create_date`=#{createDate},
+      `create_by`=#{createId},
+      `update_date`=#{updateDate},
+      `update_by`=#{updateId},
+      `remarks`=#{remarks},
+      `del_flag`=#{delFlag},
+      `menus`=#{roles, jdbcType=VARCHAR, typeHandler=com.hubu.util.handle.JsonTypeHandler}
+      WHERE id = #{id}
+    </if>
+    <if test="count==0">
+      INSERT INTO `sys_role`
+      (`id`,
+      `name`,
+      `code`,
+      `description`,
+      `status`,
+      `create_date`,
+      `create_by`,
+      `update_date`,
+      `update_by`,
+      `remarks`,
+      `del_flag`,
+      `roles`)
+      VALUES (
+      #{id, jdbcType=VARCHAR},
+      #{name, jdbcType=VARCHAR},
+      #{code, jdbcType=VARCHAR},
+      #{description, jdbcType=VARCHAR},
+      #{status, jdbcType=INTEGER},
+      #{createDate, jdbcType=VARCHAR},
+      #{createId, jdbcType=INTEGER},
+      #{updateDate, jdbcType=VARCHAR},
+      #{updateId, jdbcType=INTEGER},
+      #{remarks, jdbcType=VARCHAR},
+      #{delFlag, jdbcType=BIT},
+      #{menus, jdbcType=VARCHAR, typeHandler=com.hubu.util.handle.JsonTypeHandler})
+    </if>
+  </insert>
+
+
+
+  <insert id="saveRoleMenus">
+    insert into sys_role_menu(role_id,menu_id)
+    values
+    <foreach collection="menus" item="m" index="index" separator="," >
+      (#{roleId},#{m.id})
+    </foreach>
+  </insert>
+
+  <resultMap type="com.hubu.entity.Role" id="RoleMap">
+    <id property="id" column="id"/>
+    <result property="name" column="name"/>
+    <result property="code" column="code"/>
+    <result property="description" column="description"/>
+    <result property="name" column="name"/>
+    <result property="status" column="status"/>
+    <result property="delFlag" column="del_flag"/>
+    <collection property="menuSet"  ofType="com.hubu.entity.Menu">
+      <result property="id" column="menuSet.id"/>
+      <result property="name" column="menuSet.name"/>
+      <result property="permission" column="menuSet.permission"/>
+      <result property="icon" column="menuSet.icon"/>
+      <result property="href" column="menu.href"/>
+      <result property="bgColor" column="menu.bgColor"/>
+    </collection>
+  </resultMap>
+
+  <select id="selectRoleById" resultMap="RoleMap"  parameterType="java.lang.String">
+    SELECT
+    r.id,
+    r.name,
+    r.code,
+    r.description,
+    r.status,
+    r.remarks,
+    r.del_flag,
+    m.id  	        AS 	"menuSet.id",
+    m.name          AS  "menuSet.name",
+    m.permission    AS  "menuSet.permission",
+    m.icon          AS  "menuSet.icon",
+    m.href      	AS 	"menu.href",
+    m.bg_color      AS  "menu.bgColor"
+    from
+    sys_role r
+    left join sys_role_menu  srm 	on 	    srm.role_id = r.id
+    left join sys_menu  m    		on 	    m.id = srm.menu_id
+    where
+    r.del_flag = FALSE
+    <if test="roleId != null and roleId != ''">
+      and r.id = #{roleId}
+    </if>
+  </select>
+
+
+
+</mapper>

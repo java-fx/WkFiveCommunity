@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全球数据驾驶舱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <!-- 引入D3和TopoJSON库用于处理地理数据 -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://d3js.org/topojson.v3.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#00f0ff',
+                        secondary: '#00b4ff',
+                        accent: '#ffff00',
+                        dark: '#041030',
+                        darker: '#020a1e',
+                        panel: '#081a40',
+                        'panel-light': '#0c2659',
+                        glow: 'rgba(0, 240, 255, 0.3)',
+                    },
+                    fontFamily: {
+                        inter: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'glow': '0 0 10px rgba(0, 240, 255, 0.5), 0 0 20px rgba(0, 240, 255, 0.2)',
+                        'inner-glow': 'inset 0 0 10px rgba(0, 240, 255, 0.3)',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .map-tooltip {
+                @apply absolute bg-panel p-2 rounded shadow-glow border border-primary/30 z-50 opacity-0 transition-opacity duration-200 pointer-events-none text-sm;
+            }
+            .country-hover {
+                @apply stroke-accent stroke-2 transition-all duration-300;
+            }
+            .legend-item {
+                @apply flex items-center justify-center gap-2 mb-1;
+            }
+            .dashboard-panel {
+                @apply bg-panel/70 backdrop-blur-sm rounded-lg border border-primary/20 p-3 relative overflow-hidden;
+            }
+            .dashboard-panel-alt {
+                @apply bg-panel-light/70 backdrop-blur-sm rounded-lg border border-primary/10 p-3 relative overflow-hidden;
+            }
+            .panel-header {
+                @apply flex justify-between items-center mb-2 pb-2 border-b border-primary/10;
+            }
+            .stat-card {
+                @apply bg-gradient-to-br from-panel to-darker border border-primary/10 rounded-lg p-2 transition-all duration-300 hover:border-primary/30 hover:shadow-glow;
+            }
+            .stat-card-large {
+                @apply stat-card h-full flex flex-col justify-between;
+            }
+            .animate-pulse-slow {
+                animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+            }
+            .grid-pattern {
+                background-image: 
+                    linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+                background-size: 30px 30px;
+            }
+            .hex-grid {
+                background-image: 
+                    radial-gradient(circle, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+                background-size: 20px 20px;
+            }
+            .glow-border {
+                position: relative;
+            }
+            .glow-border::after {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                border: 1px solid transparent;
+                border-radius: inherit;
+                background: linear-gradient(45deg, #00f0ff, #00b4ff) border-box;
+                -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+                -webkit-mask-composite: destination-out;
+                mask-composite: exclude;
+                pointer-events: none;
+                opacity: 0.5;
+            }
+            .glow-border-accent {
+                position: relative;
+            }
+            .glow-border-accent::after {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                border: 1px solid transparent;
+                border-radius: inherit;
+                background: linear-gradient(45deg, #ffff00, #00f0ff) border-box;
+                -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+                -webkit-mask-composite: destination-out;
+                mask-composite: exclude;
+                pointer-events: none;
+                opacity: 0.5;
+            }
+            .digital-counter {
+                font-variant-numeric: tabular-nums;
+                text-shadow: 0 0 10px rgba(0, 240, 255, 0.7);
+            }
+            .gauge-container {
+                position: relative;
+                width: 100%;
+                height: 100%;
+                overflow: hidden;
+            }
+            .rotating-pattern {
+                background-image: repeating-radial-gradient(
+                    circle at center,
+                    rgba(0, 240, 255, 0.03) 1px,
+                    rgba(0, 240, 255, 0.03) 1px,
+                    transparent 1px,
+                    transparent 20px
+                );
+                animation: rotate 60s linear infinite;
+            }
+            @keyframes rotate {
+                from { transform: rotate(0deg); }
+                to { transform: rotate(360deg); }
+            }
+        }
+    </style>
+</head>
+<body class="font-inter bg-darker text-gray-100 min-h-screen grid-pattern m-0 p-0 overflow-hidden">
+    <!-- 顶部导航 -->
+    <header class="bg-dark/90 backdrop-blur-md border-b border-primary/10 sticky top-0 z-30">
+        <div class="w-full px-6 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center shadow-glow">
+                    <i class="fa fa-globe text-darker text-2xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">全球数据驾驶舱</h1>
+                <div class="ml-6 text-sm text-gray-400 flex items-center">
+                    <span class="inline-block w-2 h-2 rounded-full bg-accent mr-2 animate-pulse"></span>
+                    <span>系统状态: 正常运行中</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-8">
+                <div class="flex items-center gap-6">
+                    <div class="text-sm">
+                        <span class="text-gray-400">数据更新时间:</span>
+                        <span id="last-update" class="text-primary ml-1">2023-06-15 14:30:45</span>
+                    </div>
+                    <div class="text-sm">
+                        <span class="text-gray-400">数据周期:</span>
+                        <span class="text-primary ml-1">实时更新</span>
+                    </div>
+                </div>
+                <button id="refresh-btn" class="flex items-center gap-2 bg-primary/10 hover:bg-primary/20 text-primary px-4 py-2 rounded-md transition-all hover:shadow-glow">
+                    <i class="fa fa-refresh"></i>
+                    <span>刷新数据</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主内容区 - 铺满剩余空间 -->
+    <main class="w-full px-6 py-4 h-[calc(100vh-130px)] overflow-hidden">
+        <!-- 顶部核心数据 -->
+        <div class="grid grid-cols-4 gap-4 mb-6">
+            <div class="dashboard-panel glow-border">
+                <div class="text-xs text-gray-400 mb-1">全球总体数据</div>
+                <div class="text-4xl font-bold text-primary digital-counter" id="global-total">123,523,153</div>
+                <div class="text-xs text-green-400 mt-1 flex items-center">
+                    <i class="fa fa-arrow-up mr-1"></i>
+                    <span>较昨日增长 2.3%</span>
+                </div>
+            </div>
+            <div class="dashboard-panel glow-border">
+                <div class="text-xs text-gray-400 mb-1">区域覆盖数量</div>
+                <div class="text-4xl font-bold text-primary digital-counter" id="region-count">237</div>
+                <div class="text-xs text-green-400 mt-1 flex items-center">
+                    <i class="fa fa-check-circle mr-1"></i>
+                    <span>覆盖率 98.3%</span>
+                </div>
+            </div>
+            <div class="dashboard-panel glow-border">
+                <div class="text-xs text-gray-400 mb-1">活跃监测点</div>
+                <div class="text-4xl font-bold text-primary digital-counter" id="active-points">1,421</div>
+                <div class="text-xs text-yellow-400 mt-1 flex items-center">
+                    <i class="fa fa-exclamation-circle mr-1"></i>
+                    <span>12个监测点信号弱</span>
+                </div>
+            </div>
+            <div class="dashboard-panel glow-border">
+                <div class="text-xs text-gray-400 mb-1">系统运行时长</div>
+                <div class="text-4xl font-bold text-primary digital-counter" id="system-uptime">142天17小时</div>
+                <div class="text-xs text-green-400 mt-1 flex items-center">
+                    <i class="fa fa-shield mr-1"></i>
+                    <span>无故障运行记录</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 主要内容网格 - 占据剩余高度 -->
+        <div class="grid grid-cols-12 gap-4 h-[calc(100%-120px)]">
+            <!-- 左侧区域 -->
+            <div class="col-span-3 flex flex-col gap-4">
+                <!-- 热点区域分布 -->
+                <div class="dashboard-panel glow-border flex-1">
+                    <div class="panel-header">
+                        <h3 class="text-base font-semibold text-primary flex items-center gap-2">
+                            <i class="fa fa-map-marker"></i>热点区域分布
+                        </h3>
+                    </div>
+                    <div class="h-[calc(100%-40px)]">
+                        <div class="h-[180px] mb-3 relative overflow-hidden rounded">
+                            <div id="china-map" class="w-full h-full bg-darker hex-grid">
+                                <!-- 中国地图热点可视化 -->
+                                <div id="china-map-loading" class="absolute inset-0 flex items-center justify-center">
+                                    <div class="flex flex-col items-center">
+                                        <div class="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin mb-2"></div>
+                                        <p class="text-primary text-xs">加载中...</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="space-y-2 text-xs">
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-300">北京</span>
+                                <span class="text-accent">91%</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-300">上海</span>
+                                <span class="text-accent">87%</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-300">广州</span>
+                                <span class="text-accent">79%</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-300">深圳</span>
+                                <span class="text-accent">85%</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-300">成都</span>
+                                <span class="text-accent">76%</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-300">杭州</span>
+                                <span class="text-accent">82%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 雷达监测指标 -->
+                <div class="dashboard-panel glow-border h-[220px]">
+                    <div class="panel-header">
+                        <h3 class="text-base font-semibold text-primary flex items-center gap-2">
+                            <i class="fa fa-radar"></i>雷达监测指标
+                        </h3>
+                    </div>
+                    <div class="h-[calc(100%-40px)] flex justify-center items-center">
+                        <div class="w-[160px] h-[160px] relative">
+                            <canvas id="radar-chart"></canvas>
+                            <div class="absolute inset-0 flex items-center justify-center flex-col">
+                                <div class="text-2xl font-bold text-primary">142.7</div>
+                                <div class="text-xs text-gray-400">综合指数</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 趋势分析 -->
+                <div class="dashboard-panel glow-border h-[200px]">
+                    <div class="panel-header">
+                        <h3 class="text-base font-semibold text-primary flex items-center gap-2">
+                            <i class="fa fa-line-chart"></i>趋势分析
+                        </h3>
+                    </div>
+                    <div class="h-[calc(100%-40px)]">
+                        <canvas id="trend-chart-left"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 中间主区域 -->
+            <div class="col-span-6 flex flex-col gap-4">
+                <!-- 全球分布地图 -->
+                <div class="dashboard-panel glow-border flex-1">
+                    <div class="panel-header">
+                        <h3 class="text-base font-semibold text-primary flex items-center gap-2">
+                            <i class="fa fa-globe"></i>全球总体数据分布
+                        </h3>
+                        <div class="text-xs text-gray-400 flex items-center gap-3">
+                            <div>
+                                数据类型: 
+                                <select id="data-type-select" class="bg-darker border border-primary/30 text-gray-200 rounded px-2 py-0.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary">
+                                    <option value="total">总体数据</option>
+                                    <option value="density">密度分布</option>
+                                    <option value="growth">增长趋势</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <i class="fa fa-clock-o text-primary"></i>
+                                <span id="map-update-time">14:30:45</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="world-map-container" class="w-full h-[calc(100%-40px)] relative hex-grid">
+                        <!-- 世界地图将在这里渲染 -->
+                        <div id="map-loading" class="absolute inset-0 flex items-center justify-center bg-panel/50 z-10">
+                            <div class="flex flex-col items-center">
+                                <div class="w-12 h-12 border-4 border-primary/30 border-t-primary rounded-full animate-spin mb-3"></div>
+                                <p class="text-primary">加载地图数据中...</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="map-tooltip" class="map-tooltip"></div>
+                </div>
+                
+                <!-- 数据对比图表 -->
+                <div class="grid grid-cols-2 gap-4 h-[240px]">
+                    <div class="dashboard-panel glow-border">
+                        <div class="panel-header">
+                            <h3 class="text-sm font-semibold text-primary flex items-center gap-2">
+                                <i class="fa fa-bar-chart"></i>区域数据对比
+                            </h3>
+                        </div>
+                        <div class="h-[calc(100%-35px)]">
+                            <canvas id="region-comparison-chart"></canvas>
+                        </div>
+                    </div>
+                    <div class="dashboard-panel glow-border">
+                        <div class="panel-header">
+                            <h3 class="text-sm font-semibold text-primary flex items-center gap-2">
+                                <i class="fa fa-area-chart"></i>数据趋势对比
+                            </h3>
+                        </div>
+                        <div class="h-[calc(100%-35px)]">
+                            <canvas id="trend-comparison-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 右侧区域 -->
+            <div class="col-span-3 flex flex-col gap-4">
+                <!-- 数据类型分布 -->
+                <div class="dashboard-panel glow-border h-[260px]">
+                    <div class="panel-header">
+                        <h3 class="text-base font-semibold text-primary flex items-center gap-2">
+                            <i class="fa fa-pie-chart"></i>数据类型分布
+                        </h3>
+                    </div>
+                    <div class="h-[calc(100%-40px)] flex justify-center items-center">
+                        <div class="w-[200px] h-[200px] relative rotating-pattern">
+                            <canvas id="data-type-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 仪表盘指标 -->
+                <div class="dashboard-panel glow-border h-[200px]">
+                    <div class="panel-header">
+                        <h3 class="text-base font-semibold text-primary flex items-center gap-2">
+                            <i class="fa fa-dashboard"></i>仪表盘指标
+                        </h3>
+                    </div>
+                    <div class="h-[calc(100%-40px)] grid grid-cols-3 gap-2">
+                        <div class="flex flex-col items-center justify-center">
+                            <div class="w-[60px] h-[60px] gauge-container">
+                                <canvas id="gauge-1"></canvas>
+                            </div>
+                            <div class="text-xs text-center mt-1">
+                                <div class="text-primary font-bold">23.56</div>
+                                <div class="text-gray-400">指标A</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-center justify-center">
+                            <div class="w-[60px] h-[60px] gauge-container">
+                                <canvas id="gauge-2"></canvas>
+                            </div>
+                            <div class="text-xs text-center mt-1">
+                                <div class="text-accent font-bold">87.2</div>
+                                <div class="text-gray-400">指标B</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-center justify-center">
+                            <div class="w-[60px] h-[60px] gauge-container">
+                                <canvas id="gauge-3"></canvas>
+                            </div>
+                            <div class="text-xs text-center mt-1">
+                                <div class="text-green-400 font-bold">34.55</div>
+                                <div class="text-gray-400">指标C</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 实时数据流 -->
+                <div class="dashboard-panel glow-border flex-1">
+                    <div class="panel-header">
+                        <h3 class="text-base font-semibold text-primary flex items-center gap-2">
+                            <i class="fa fa-stream"></i>实时数据流
+                        </h3>
+                    </div>
+                    <div class="h-[calc(100%-40px)] overflow-y-auto pr-1" id="realtime-data-stream">
+                        <div class="space-y-2 text-xs">
+                            <div class="flex justify-between p-1.5 bg-darker/50 rounded border border-primary/10">
+                                <div>
+                                    <span class="text-primary">北京监测点</span>
+                                    <span class="text-gray-400 ml-1">数据更新</span>
+                                </div>
+                                <span class="text-gray-500">14:30:45</span>
+                            </div>
+                            <div class="flex justify-between p-1.5 bg-darker/50 rounded border border-primary/10">
+                                <div>
+                                    <span class="text-primary">纽约监测点</span>
+                                    <span class="text-gray-400 ml-1">数据更新</span>
+                                </div>
+                                <span class="text-gray-500">14:30:12</span>
+                            </div>
+                            <div class="flex justify-between p-1.5 bg-darker/50 rounded border border-primary/10">
+                                <div>
+                                    <span class="text-primary">伦敦监测点</span>
+                                    <span class="text-gray-400 ml-1">数据更新</span>
+                                </div>
+                                <span class="text-gray-500">14:29:58</span>
+                            </div>
+                            <div class="flex justify-between p-1.5 bg-darker/50 rounded border border-primary/10">
+                                <div>
+                                    <span class="text-yellow-400">东京监测点</span>
+                                    <span class="text-gray-400 ml-1">信号减弱</span>
+                                </div>
+                                <span class="text-gray-500">14:29:31</span>
+                            </div>
+                            <div class="flex justify-between p-1.5 bg-darker/50 rounded border border-primary/10">
+                                <div>
+                                    <span class="text-primary">悉尼监测点</span>
+                                    <span class="text-gray-400 ml-1">数据更新</span>
+                                </div>
+                                <span class="text-gray-500">14:29:05</span>
+                            </div>
+                            <div class="flex justify-between p-1.5 bg-darker/50 rounded border border-primary/10">
+                                <div>
+                                    <span class="text-primary">巴黎监测点</span>
+                                    <span class="text-gray-400 ml-1">数据更新</span>
+                                </div>
+                                <span class="text-gray-500">14:28:42</span>
+                            </div>
+                            <div class="flex justify-between p-1.5 bg-darker/50 rounded border border-primary/10">
+                                <div>
+                                    <span class="text-green-400">莫斯科监测点</span>
+                                    <span class="text-gray-400 ml-1">恢复正常</span>
+                                </div>
+                                <span class="text-gray-500">14:28:17</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="bg-dark/90 backdrop-blur-md border-t border-primary/10 py-2 h-[30px] flex items-center">
+        <div class="w-full px-6 text-center text-gray-500 text-xs">
+            <p>© 2023 全球数据驾驶舱系统 | 数据中心: 北京-上海-广州 | 版本: v2.5.3</p>
+        </div>
+    </footer>
+
+    <script>
+        // 全局变量
+        let worldMap, projection, path, svg, countries;
+        let countryData = {};
+        let currentDataType = 'total';
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            try {
+                initChinaMap();
+                initWorldMap();
+                initCharts();
+                startCountAnimations();
+                setupEventListeners();
+            } catch (error) {
+                console.error("初始化失败:", error);
+                showErrorNotification("系统初始化失败，请刷新页面重试");
+            }
+        });
+        
+        // 初始化中国热点地图 - 更可靠版本
+        function initChinaMap() {
+            try {
+                const container = document.getElementById('china-map');
+                const width = container.clientWidth;
+                const height = container.clientHeight;
+                
+                // 清除可能已存在的SVG和加载状态
+                d3.select("#china-map svg").remove();
+                document.getElementById('china-map-loading').style.display = 'flex';
+                
+                // 创建SVG
+                const svg = d3.select("#china-map")
+                    .append("svg")
+                    .attr("width", width)
+                    .attr("height", height);
+                
+                // 中国地图更精确的路径数据
+                const chinaCoordinates = [
+                    [108.0, 18.0], [112.0, 18.0], [118.0, 20.0], [122.0, 20.0],
+                    [125.0, 22.0], [128.0, 25.0], [132.0, 28.0], [135.0, 32.0],
+                    [135.0, 38.0], [130.0, 42.0], [125.0, 45.0], [120.0, 48.0],
+                    [115.0, 50.0], [110.0, 50.0], [105.0, 48.0], [100.0, 45.0],
+                    [95.0, 42.0], [90.0, 38.0], [85.0, 35.0], [80.0, 30.0],
+                    [85.0, 25.0], [90.0, 22.0], [95.0, 20.0], [100.0, 18.0],
+                    [108.0, 18.0]
+                ];
+                
+                // 创建投影
+                const projection = d3.geoMercator()
+                    .center([105, 35])
+                    .scale(width * 1.3)
+                    .translate([width / 2, height / 1.5]);
+                    
+                const pathGenerator = d3.geoPath().projection(projection);
+                
+                // 绘制中国轮廓
+                const chinaPath = svg.append("path")
+                    .datum({type: "Polygon", coordinates: [chinaCoordinates]})
+                    .attr("fill", "rgba(0, 180, 255, 0.1)")
+                    .attr("stroke", "rgba(0, 240, 255, 0.3)")
+                    .attr("stroke-width", 1.5)
+                    .attr("d", pathGenerator);
+                
+                // 主要城市坐标
+                const cities = [
+                    {name: "北京", x: 116.4074, y: 39.9042, value: 91},
+                    {name: "上海", x: 121.4737, y: 31.2304, value: 87},
+                    {name: "广州", x: 113.2644, y: 23.1291, value: 79},
+                    {name: "深圳", x: 114.0579, y: 22.5431, value: 85},
+                    {name: "成都", x: 104.0665, y: 30.5723, value: 76},
+                    {name: "杭州", x: 120.1551, y: 30.2741, value: 82}
+                ];
+                
+                // 添加热点
+                const cityGroup = svg.append("g").attr("class", "cities");
+                
+                cities.forEach(city => {
+                    const [x, y] = projection([city.x, city.y]);
+                    const radius = 3 + (city.value / 100) * 5;
+                    
+                    // 外圈光晕
+                    cityGroup.append("circle")
+                        .attr("cx", x)
+                        .attr("cy", y)
+                        .attr("r", radius * 1.5)
+                        .attr("fill", "none")
+                        .attr("stroke", city.value > 80 ? "#ffff00" : "#00f0ff")
+                        .attr("stroke-width", 1)
+                        .attr("opacity", 0.5)
+                        .attr("class", "animate-pulse-slow");
+                    
+                    // 内圈
+                    cityGroup.append("circle")
+                        .attr("cx", x)
+                        .attr("cy", y)
+                        .attr("r", radius)
+                        .attr("fill", city.value > 80 ? "#ffff00" : "#00f0ff")
+                        .attr("opacity", 0.7);
+                });
+                
+                // 隐藏加载指示器
+                document.getElementById('china-map-loading').style.display = 'none';
+                
+            } catch (error) {
+                console.error("中国地图初始化失败:", error);
+                document.getElementById('china-map-loading').innerHTML = `
+                    <div class="flex flex-col items-center">
+                        <i class="fa fa-exclamation-triangle text-red-400 text-xl mb-2"></i>
+                        <p class="text-red-400 text-xs">加载失败</p>
+                        <button onclick="initChinaMap()" class="mt-1 px-2 py-0.5 bg-primary/20 text-primary rounded text-xs">
+                            重试
+                        </button>
+                    </div>
+                `;
+            }
+        }
+        
+        // 初始化所有图表
+        function initCharts() {
+            // 雷达图
+            const radarCtx = document.getElementById('radar-chart').getContext('2d');
+            new Chart(radarCtx, {
+                type: 'radar',
+                data: {
+                    labels: ['', '', '', '', '', ''],
+                    datasets: [{
+                        label: '指标',
+                        data: [80, 90, 70, 85, 95, 75],
+                        backgroundColor: 'rgba(0, 240, 255, 0.1)',
+                        borderColor: '#00f0ff',
+                        pointBackgroundColor: '#00f0ff',
+                        pointBorderColor: '#081a40',
+                        pointRadius: 3,
+                        borderWidth: 1.5
+                    }]
+                },
+                options: {
+                    scales: {
+                        r: {
+                            angleLines: {
+                                color: 'rgba(0, 240, 255, 0.1)'
+                            },
+                            grid: {
+                                color: 'rgba(0, 240, 255, 0.1)'
+                            },
+                            pointLabels: {
+                                display: false
+                            },
+                            ticks: {
+                                display: false,
+                                maxTicksLimit: 3
+                            },
+                            suggestedMin: 50,
+                            suggestedMax: 100
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            enabled: false
+                        }
+                    },
+                    elements: {
+                        line: {
+                            tension: 0.2
+                        }
+                    }
+                }
+            });
+            
+            // 左侧趋势图
+            const trendLeftCtx = document.getElementById('trend-chart-left').getContext('2d');
+            new Chart(trendLeftCtx, {
+                type: 'line',
+                data: {
+                    labels: Array(12).fill(''),
+                    datasets: [
+                        {
+                            label: '主趋势',
+                            data: [120, 135, 125, 140, 155, 145, 160, 175, 165, 180, 195, 185],
+                            borderColor: '#00f0ff',
+                            backgroundColor: 'rgba(0, 240, 255, 0.1)',
+                            tension: 0.4,
+                            fill: true,
+                            pointRadius: 0,
+                            borderWidth: 1.5
+                        },
+                        {
+                            label: '次趋势',
+                            data: [90, 105, 95, 110, 125, 115, 130, 145, 135, 150, 165, 155],
+                            borderColor: '#ffff00',
+                            backgroundColor: 'transparent',
+                            tension: 0.4,
+                            fill: false,
+                            pointRadius: 0,
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { 
+                        legend: { display: false },
+                        tooltip: { enabled: true }
+                    },
+                    scales: {
+                        x: { 
+                            display: false 
+                        },
+                        y: { 
+                            display: false,
+                            min: 50
+                        }
+                    }
+                }
+            });
+            
+            // 区域对比图表
+            const regionCompCtx = document.getElementById('region-comparison-chart').getContext('2d');
+            new Chart(regionCompCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['亚太', '欧洲', '北美', '南美', '非洲', '中东'],
+                    datasets: [{
+                        label: '数据值',
+                        data: [85, 72, 90, 65, 58, 70],
+                        backgroundColor: [
+                            'rgba(0, 240, 255, 0.7)',
+                            'rgba(0, 240, 255, 0.6)',
+                            'rgba(0, 240, 255, 0.8)',
+                            'rgba(0, 240, 255, 0.5)',
+                            'rgba(0, 240, 255, 0.4)',
+                            'rgba(0, 240, 255, 0.6)'
+                        ],
+                        borderColor: 'rgba(0, 240, 255, 1)',
+                        borderWidth: 1,
+                        borderRadius: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { 
+                        legend: { display: false },
+                        tooltip: { enabled: true }
+                    },
+                    scales: {
+                        x: { 
+                            grid: { display: false, drawBorder: false },
+                            ticks: { color: '#8892a0', font: { size: 8 } }
+                        },
+                        y: { 
+                            grid: { color: 'rgba(255, 255, 255, 0.05)', drawBorder: false },
+                            ticks: { display: false }
+                        }
+                    }
+                }
+            });
+            
+            // 趋势对比图表
+            const trendCompCtx = document.getElementById('trend-comparison-chart').getContext('2d');
+            new Chart(trendCompCtx, {
+                type: 'line',
+                data: {
+                    labels: ['1月', '2月', '3月', '4月', '5月', '6月'],
+                    datasets: [
+                        {
+                            label: '当前',
+                            data: [65, 72, 78, 82, 88, 92],
+                            borderColor: '#00f0ff',
+                            backgroundColor: 'transparent',
+                            tension: 0.4,
+                            fill: false,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#00f0ff',
+                            pointBorderColor: '#081a40',
+                            borderWidth: 1.5
+                        },
+                        {
+                            label: '同期',
+                            data: [50, 55, 60, 65, 70, 75],
+                            borderColor: '#ffff00',
+                            backgroundColor: 'transparent',
+                            tension: 0.4,
+                            fill: false,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#ffff00',
+                            pointBorderColor: '#081a40',
+                            borderWidth: 1.5,
+                            borderDash: [5, 5]
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { 
+                        legend: { 
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                color: '#8892a0',
+                                boxWidth: 8,
+                                font: { size: 8 }
+                            }
+                        },
+                        tooltip: { enabled: true }
+                    },
+                    scales: {
+                        x: { 
+                            grid: { display: false, drawBorder: false },
+                            ticks: { color: '#8892a0', font: { size: 8 } }
+                        },
+                        y: { 
+                            grid: { color: 'rgba(255, 255, 255, 0.05)', drawBorder: false },
+                            ticks: { color: '#8892a0', font: { size: 8 } }
+                        }
+                    }
+                }
+            });
+            
+            // 数据类型饼图
+            const dataTypeCtx = document.getElementById('data-type-chart').getContext('2d');
+            new Chart(dataTypeCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['类型A', '类型B', '类型C', '类型D', '类型E'],
+                    datasets: [{
+                        data: [35, 25, 15, 15, 10],
+                        backgroundColor: [
+                            '#00f0ff',
+                            '#00b4ff',
+                            '#0080ff',
+                            '#ffff00',
+                            '#00ffaa'
+                        ],
+                        borderColor: '#081a40',
+                        borderWidth: 2,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: { 
+                        legend: { 
+                            position: 'right',
+                            labels: {
+                                color: '#8892a0',
+                                boxWidth: 8,
+                                font: { size: 8 },
+                                padding: 10
+                            }
+                        },
+                        tooltip: { enabled: true }
+                    }
+                }
+            });
+            
+            // 仪表盘1
+            const gauge1Ctx = document.getElementById('gauge-1').getContext('2d');
+            createGaugeChart(gauge1Ctx, 23.56, '#00f0ff', 0, 50);
+            
+            // 仪表盘2
+            const gauge2Ctx = document.getElementById('gauge-2').getContext('2d');
+            createGaugeChart(gauge2Ctx, 87.2, '#ffff00', 0, 100);
+            
+            // 仪表盘3
+            const gauge3Ctx = document.getElementById('gauge-3').getContext('2d');
+            createGaugeChart(gauge3Ctx, 34.55, '#00ffaa', 0, 50);
+        }
+        
+        // 创建仪表盘图表
+        function createGaugeChart(ctx, value, color, min, max) {
+            const percentage = ((value - min) / (max - min)) * 100;
+            
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [percentage, 100 - percentage],
+                        backgroundColor: [
+                            color,
+                            'rgba(255, 255, 255, 0.05)'
+                        ],
+                        borderWidth: 0,
+                        cutout: '80%'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    rotation: 270,
+                    circumference: 180,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false }
+                    }
+                }
+            });
+        }
+        
+        // 初始化世界地图 - 更可靠版本
+        async function initWorldMap() {
+            try {
+                // 获取国家数据
+                const data = await fetchCountryData();
+                countryData = data;
+                
+                // 设置地图尺寸
+                const container = document.getElementById('world-map-container');
+                const width = container.clientWidth;
+                const height = container.clientHeight;
+                
+                // 清除可能已存在的SVG
+                d3.select("#world-map-container svg").remove();
+                
+                // 显示加载状态
+                document.getElementById('map-loading').style.display = 'flex';
+                document.getElementById('map-loading').innerHTML = `
+                    <div class="flex flex-col items-center">
+                        <div class="w-12 h-12 border-4 border-primary/30 border-t-primary rounded-full animate-spin mb-3"></div>
+                        <p class="text-primary">加载地图数据中...</p>
+                    </div>
+                `;
+                
+                // 创建SVG
+                svg = d3.select("#world-map-container")
+                    .append("svg")
+                    .attr("width", width)
+                    .attr("height", height);
+                
+                // 定义投影方式
+                projection = d3.geoMercator()
+                    .scale(width / 6.5)
+                    .translate([width / 2, height / 1.5]);
+                
+                // 创建地理路径生成器
+                path = d3.geoPath().projection(projection);
+                
+                let worldData;
+                let loadSuccess = false;
+                
+                // 尝试多个数据源加载地图
+                const dataSources = [
+                    "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json",
+                    "https://unpkg.com/world-atlas@2.0.2/countries-110m.json"
+                ];
+                
+                // 尝试加载数据源
+                for (const source of dataSources) {
+                    try {
+                        worldData = await Promise.race([
+                            d3.json(source),
+                            new Promise((_, reject) => setTimeout(() => reject(new Error('超时')), 8000))
+                        ]);
+                        loadSuccess = true;
+                        break;
+                    } catch (error) {
+                        console.warn(`从${source}加载地图失败:`, error);
+                    }
+                }
+                
+                // 如果所有数据源都失败，使用本地备用数据
+                if (!loadSuccess) {
+                    console.warn("所有地图数据源加载失败，使用本地备用数据");
+                    worldData = getFallbackWorldData();
+                }
+                
+                // 提取国家特征
+                const countriesFeature = topojson.feature(worldData, worldData.objects.countries);
+                
+                // 添加海洋背景
+                svg.append("path")
+                    .datum(topojson.mesh(worldData, worldData.objects.countries, (a, b) => a !== b))
+                    .attr("fill", "none")
+                    .attr("stroke", "rgba(0, 240, 255, 0.08)")
+                    .attr("stroke-width", 0.5)
+                    .attr("d", path);
+                
+                // 绘制国家
+                countries = svg.selectAll(".country")
+                    .data(countriesFeature.features)
+                    .enter()
+                    .append("path")
+                    .attr("class", "country")
+                    .attr("d", path)
+                    .attr("fill", d => getCountryColor(d))
+                    .attr("stroke", "rgba(0, 240, 255, 0.1)")
+                    .attr("stroke-width", 0.5)
+                    .on("mouseover", handleMouseOver)
+                    .on("mousemove", handleMouseMove)
+                    .on("mouseout", handleMouseOut)
+                    .on("click", handleCountryClick)
+                    .attr("opacity", 0)
+                    .transition()
+                    .duration(1500)
+                    .attr("opacity", 1);
+                
+                // 添加热点城市
+                const hotCities = [
+                    { name: "北京", coords: [116.4074, 39.9042], value: 95 },
+                    { name: "纽约", coords: [-74.0060, 40.7128], value: 90 },
+                    { name: "伦敦", coords: [-0.1278, 51.5074], value: 85 },
+                    { name: "东京", coords: [139.6917, 35.6895], value: 88 },
+                    { name: "悉尼", coords: [151.2093, -33.8688], value: 75 },
+                    { name: "巴黎", coords: [2.3522, 48.8566], value: 82 },
+                    { name: "迪拜", coords: [55.2708, 25.2048], value: 78 },
+                    { name: "莫斯科", coords: [37.6173, 55.7558], value: 76 }
+                ];
+                
+                // 添加热点标记
+                hotCities.forEach(city => {
+                    try {
+                        const [x, y] = projection(city.coords);
+                        const radius = 2 + (city.value / 100) * 4;
+                        
+                        // 热点外圈光晕
+                        svg.append("circle")
+                            .attr("cx", x)
+                            .attr("cy", y)
+                            .attr("r", radius * 2)
+                            .attr("fill", "none")
+                            .attr("stroke", "#ffff00")
+                            .attr("stroke-width", 1)
+                            .attr("opacity", 0.6)
+                            .attr("class", "animate-pulse-slow");
+                        
+                        // 热点内圈
+                        svg.append("circle")
+                            .attr("cx", x)
+                            .attr("cy", y)
+                            .attr("r", radius)
+                            .attr("fill", "#ffff00")
+                            .attr("opacity", 0.8);
+                    } catch (error) {
+                        console.error(`添加城市${city.name}失败:`, error);
+                    }
+                });
+                
+                // 添加缩放和平移功能
+                const zoom = d3.zoom()
+                    .scaleExtent([1, 8])
+                    .on("zoom", (event) => {
+                        svg.selectAll("path").attr("transform", event.transform);
+                        svg.selectAll("circle").attr("transform", event.transform);
+                    });
+                
+                svg.call(zoom);
+                
+                // 隐藏加载指示器
+                document.getElementById('map-loading').style.display = 'none';
+                
+            } catch (error) {
+                console.error("初始化世界地图失败:", error);
+                document.getElementById('map-loading').innerHTML = `
+                    <div class="flex flex-col items-center">
+                        <i class="fa fa-exclamation-triangle text-red-400 text-2xl mb-3"></i>
+                        <p class="text-red-400">地图加载失败</p>
+                        <button onclick="initWorldMap()" class="mt-2 px-3 py-1 bg-primary/20 text-primary rounded text-sm">
+                            重试
+                        </button>
+                    </div>
+                `;
+            }
+        }
+        
+        // 增强的备用世界地图数据 - 确保能显示基本地图
+        function getFallbackWorldData() {
+            return {
+                type: "Topology",
+                transforms: [{
+                    scale: [0.0005, 0.0005],
+                    translate: [-180, -90]
+                }],
+                objects: {
+                    countries: {
+                        type: "GeometryCollection",
+                        geometries: [
+                            // 主要大陆简化形状
+                            {
+                                type: "Polygon",
+                                id: "ASIA",
+                                arcs: [[0]],
+                                properties: { name: "亚洲" }
+                            },
+                            {
+                                type: "Polygon",
+                                id: "EUROPE",
+                                arcs: [[1]],
+                                properties: { name: "欧洲" }
+                            },
+                            {
+                                type: "Polygon",
+                                id: "AFRICA",
+                                arcs: [[2]],
+                                properties: { name: "非洲" }
+                            },
+                            {
+                                type: "Polygon",
+                                id: "NAMERICA",
+                                arcs: [[3]],
+                                properties: { name: "北美洲" }
+                            },
+                            {
+                                type: "Polygon",
+                                id: "SAMERICA",
+                                arcs: [[4]],
+                                properties: { name: "南美洲" }
+                            },
+                            {
+                                type: "Polygon",
+                                id: "OCEANIA",
+                                arcs: [[5]],
+                                properties: { name: "大洋洲" }
+                            }
+                        ]
+                    }
+                },
+                arcs: [
+                    // 亚洲简化轮廓
+                    [[180000, 90000], [360000, 90000], [360000, -45000], [180000, -45000], [180000, 90000]],
+                    // 欧洲简化轮廓
+                    [[0, 90000], [180000, 90000], [180000, 45000], [0, 45000], [0, 90000]],
+                    // 非洲简化轮廓
+                    [[0, 45000], [180000, 45000], [180000, -45000], [0, -45000], [0, 45000]],
+                    // 北美洲简化轮廓
+                    [[-360000, 90000], [0, 90000], [0, 0], [-360000, 0], [-360000, 90000]],
+                    // 南美洲简化轮廓
+                    [[-360000, 0], [0, 0], [0, -90000], [-360000, -90000], [-360000, 0]],
+                    // 大洋洲简化轮廓
+                    [[360000, -45000], [540000, -45000], [540000, -90000], [360000, -90000], [360000, -45000]]
+                ]
+            };
+        }
+        
+        // 获取国家数据
+        async function fetchCountryData() {
+            try {
+                // 模拟国家数据
+                return {
+                    "CHN": { name: "中国", value: 92, density: 78, growth: 5.2 },
+                    "USA": { name: "美国", value: 88, density: 65, growth: 3.8 },
+                    "IND": { name: "印度", value: 76, density: 90, growth: 7.5 },
+                    "BRA": { name: "巴西", value: 68, density: 62, growth: 4.2 },
+                    "FRA": { name: "法国", value: 72, density: 70, growth: 2.1 },
+                    "DEU": { name: "德国", value: 75, density: 72, growth: 1.8 },
+                    "GBR": { name: "英国", value: 70, density: 68, growth: 2.3 },
+                    "RUS": { name: "俄罗斯", value: 62, density: 35, growth: 3.1 },
+                    "JPN": { name: "日本", value: 78, density: 85, growth: 1.5 },
+                    "ITA": { name: "意大利", value: 65, density: 75, growth: 2.5 }
+                };
+            } catch (error) {
+                console.error("获取国家数据失败:", error);
+                return {};
+            }
+        }
+        
+        // 获取国家颜色
+        function getCountryColor(country) {
+            // 国家代码映射表
+            const countryCodeMap = {
+                "156": "CHN",  // 中国
+                "840": "USA",  // 美国
+                "356": "IND",  // 印度
+                "76": "BRA",   // 巴西
+                "250": "FRA",  // 法国
+                "276": "DEU",  // 德国
+                "826": "GBR",  // 英国
+                "643": "RUS",  // 俄罗斯
+                "392": "JPN",  // 日本
+                "380": "ITA"   // 意大利
+            };
+            
+            // 获取国家代码
+            const code = countryCodeMap[country.id] || null;
+            
+            // 如果没有数据，返回默认颜色
+            if (!code || !countryData[code]) {
+                return "rgba(10, 36, 83, 0.6)";
+            }
+            
+            // 根据当前数据类型获取值
+            const value = countryData[code][currentDataType];
+            
+            // 根据值确定颜色（蓝色科技风）
+            if (currentDataType === 'growth') {
+                // 增长趋势使用红绿色系
+                if (value < 2) return "rgba(0, 255, 170, 0.6)";    // 低增长 - 绿色
+                if (value < 4) return "rgba(0, 240, 255, 0.6)";   // 中等增长 - 青色
+                if (value < 6) return "rgba(0, 180, 255, 0.6)";   // 较高增长 - 蓝色
+                return "rgba(255, 255, 0, 0.6)";                  // 高增长 - 黄色
+            } else {
+                // 其他类型使用蓝色系
+                if (value < 50) return "rgba(10, 36, 83, 0.8)";    // 低值 - 深蓝色
+                if (value < 70) return "rgba(0, 180, 255, 0.4)";   // 中低值 - 浅蓝色
+                if (value < 85) return "rgba(0, 180, 255, 0.6)";   // 中高值 - 蓝色
+                return "rgba(0, 240, 255, 0.7)";                   // 高值 - 亮青色
+            }
+        }
+        
+        // 处理鼠标悬停
+        function handleMouseOver(event, d) {
+            d3.select(event.currentTarget)
+                .classed("country-hover", true)
+                .attr("opacity", 1);
+                
+            // 显示提示框
+            const countryCodeMap = {
+                "156": "CHN", "840": "USA", "356": "IND", "76": "BRA", 
+                "250": "FRA", "276": "DEU", "826": "GBR", "643": "RUS", 
+                "392": "JPN", "380": "ITA"
+            };
+            
+            const code = countryCodeMap[d.id] || null;
+            const country = code && countryData[code] ? countryData[code] : { name: "未知国家", code: d.id };
+            
+            const dataLabels = {
+                'total': '总体指数',
+                'density': '密度指数',
+                'growth': '增长指数'
+            };
+            
+            const tooltip = document.getElementById("map-tooltip");
+            tooltip.innerHTML = `
+                <div class="font-semibold text-primary">${country.name}</div>
+                ${code && countryData[code] ? `
+                    <div class="text-gray-300">${dataLabels[currentDataType]}: ${country[currentDataType]}</div>
+                ` : '<div class="text-gray-400">数据不足</div>'}
+            `;
+            
+            tooltip.style.opacity = "1";
+        }
+        
+        // 处理鼠标移动
+        function handleMouseMove(event) {
+            const tooltip = document.getElementById("map-tooltip");
+            const x = event.pageX + 10;
+            const y = event.pageY + 10;
+            
+            tooltip.style.left = x + "px";
+            tooltip.style.top = y + "px";
+        }
+        
+        // 处理鼠标离开
+        function handleMouseOut(event) {
+            d3.select(event.currentTarget)
+                .classed("country-hover", false)
+                .attr("opacity", 0.8);
+                
+            // 隐藏提示框
+            document.getElementById("map-tooltip").style.opacity = "0";
+        }
+        
+        // 处理国家点击
+        function handleCountryClick(event, d) {
+            const countryCodeMap = {
+                "156": "CHN", "840": "USA", "356": "IND", "76": "BRA", 
+                "250": "FRA", "276": "DEU", "826": "GBR", "643": "RUS", 
+                "392": "JPN", "380": "ITA"
+            };
+            
+            const code = countryCodeMap[d.id] || null;
+            const country = code && countryData[code] ? countryData[code] : null;
+            
+            if (country) {
+                console.log(`Selected country: ${country.name}`, country);
+                showNotification(`已选择: ${country.name}`);
+            }
+        }
+        
+        // 格式化数字
+        function formatNumber(num) {
+            return new Intl.NumberFormat().format(num);
+        }
+        
+        // 启动数字增长动画
+        function startCountAnimations() {
+            // 数字动画函数
+            function animateCounter(elementId, targetValue, duration) {
+                const element = document.getElementById(elementId);
+                if (!element) return;
+                
+                const startValue = 0;
+                const increment = targetValue / (duration / 16);
+                let currentValue = startValue;
+                
+                const updateCounter = () => {
+                    currentValue += increment;
+                    if (currentValue < targetValue) {
+                        element.textContent = formatNumber(Math.floor(currentValue));
+                        requestAnimationFrame(updateCounter);
+                    } else {
+                        element.textContent = formatNumber(targetValue);
+                    }
+                };
+                
+                updateCounter();
+            }
+            
+            // 启动各个计数器动画
+            animateCounter('global-total', 123523153, 2000);
+            animateCounter('region-count', 237, 1500);
+            animateCounter('active-points', 1421, 1800);
+            
+            // 更新时间
+            setInterval(() => {
+                const now = new Date();
+                document.getElementById('last-update').textContent = now.toLocaleString();
+                document.getElementById('map-update-time').textContent = now.toLocaleTimeString();
+            }, 60000);
+        }
+        
+        // 设置事件监听器
+        function setupEventListeners() {
+            // 数据类型选择变化
+            document.getElementById('data-type-select').addEventListener('change', function(e) {
+                currentDataType = e.target.value;
+                if (countries) {
+                    countries.attr("fill", d => getCountryColor(d));
+                }
+            });
+            
+            // 刷新按钮
+            document.getElementById('refresh-btn').addEventListener('click', function() {
+                this.innerHTML = '<i class="fa fa-spinner fa-spin"></i><span>刷新中...</span>';
+                
+                // 刷新数据
+                setTimeout(() => {
+                    initChinaMap();
+                    initWorldMap();
+                    startCountAnimations();
+                    this.innerHTML = '<i class="fa fa-refresh"></i><span>刷新数据</span>';
+                    showNotification("数据已刷新");
+                }, 800);
+            });
+        }
+        
+        // 显示通知
+        function showNotification(message) {
+            // 创建通知元素
+            const notification = document.createElement('div');
+            notification.className = 'fixed bottom-4 right-4 bg-panel border border-primary/30 shadow-glow px-4 py-2 rounded-md z-50 transform translate-y-10 opacity-0 transition-all duration-300';
+            notification.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <i class="fa fa-info-circle text-primary"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+            
+            // 添加到页面
+            document.body.appendChild(notification);
+            
+            // 显示通知
+            setTimeout(() => {
+                notification.classList.remove('translate-y-10', 'opacity-0');
+            }, 10);
+            
+            // 3秒后隐藏
+            setTimeout(() => {
+                notification.classList.add('translate-y-10', 'opacity-0');
+                setTimeout(() => {
+                    document.body.removeChild(notification);
+                }, 300);
+            }, 3000);
+        }
+        
+        // 显示错误通知
+        function showErrorNotification(message) {
+            // 创建通知元素
+            const notification = document.createElement('div');
+            notification.className = 'fixed bottom-4 right-4 bg-panel border border-red-500/50 shadow-glow px-4 py-2 rounded-md z-50 transform translate-y-10 opacity-0 transition-all duration-300';
+            notification.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <i class="fa fa-exclamation-circle text-red-400"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+            
+            // 添加到页面
+            document.body.appendChild(notification);
+            
+            // 显示通知
+            setTimeout(() => {
+                notification.classList.remove('translate-y-10', 'opacity-0');
+            }, 10);
+            
+            // 5秒后隐藏
+            setTimeout(() => {
+                notification.classList.add('translate-y-10', 'opacity-0');
+                setTimeout(() => {
+                    document.body.removeChild(notification);
+                }, 300);
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
+    

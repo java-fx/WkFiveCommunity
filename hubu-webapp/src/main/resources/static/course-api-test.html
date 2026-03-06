@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>课程接口测试页面</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+    <style>
+        .api-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+        }
+        .response-area {
+            margin-top: 15px;
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            background-color: #f8f9fa;
+            min-height: 100px;
+            white-space: pre-wrap;
+        }
+        .param-group {
+            margin-bottom: 15px;
+        }
+        .btn-test {
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body class="container mt-5">
+<h1 class="mb-5 text-center">课程管理接口测试</h1>
+<div class="row">
+    <div class="col-md-12">
+        <!-- 基础URL配置 -->
+        <div class="mb-4">
+            <label for="baseUrl" class="form-label">API基础地址</label>
+            <input type="text" id="baseUrl" class="form-control" value="http://localhost:8080/api/courses" placeholder="例如: http://localhost:8080/api/courses">
+        </div>
+
+        <!-- 1. 保存课程信息 -->
+        <div class="api-section">
+            <h3>1. 保存课程信息 (save)</h3>
+            <div class="param-group">
+                <label for="courseId" class="form-label">课程ID（空则新增）</label>
+                <input type="text" id="courseId" class="form-control" placeholder="课程ID">
+            </div>
+            <div class="param-group">
+                <label for="parentId" class="form-label">父级课程ID（顶级课程为空）</label>
+                <input type="text" id="parentId" class="form-control" placeholder="父级课程ID">
+            </div>
+            <div class="param-group">
+                <label for="title" class="form-label">课程标题*</label>
+                <input type="text" id="title" class="form-control" placeholder="课程标题" required>
+            </div>
+            <div class="param-group">
+                <label for="type" class="form-label">课程类型</label>
+                <input type="text" id="type" class="form-control" placeholder="例如: 理论课/实践课">
+            </div>
+            <div class="param-group">
+                <label for="description" class="form-label">课程简介</label>
+                <textarea id="description" class="form-control" rows="2" placeholder="课程简介"></textarea>
+            </div>
+            <div class="param-group">
+                <label for="status" class="form-label">课程状态（0:未发布 1:已发布 2:下架）</label>
+                <input type="number" id="status" class="form-control" placeholder="0/1/2">
+            </div>
+            <button class="btn btn-primary btn-test" onclick="testSaveCourse()">测试保存</button>
+            <div class="response-area" id="saveCourseResponse"></div>
+        </div>
+
+        <!-- 2. 分页查询课程 -->
+        <div class="api-section">
+            <h3>2. 分页查询课程 (page)</h3>
+            <div class="param-group">
+                <label for="queryTitle" class="form-label">课程名称（模糊查询）</label>
+                <input type="text" id="queryTitle" class="form-control" placeholder="课程名称">
+            </div>
+            <div class="param-group">
+                <label for="queryType" class="form-label">课程类型</label>
+                <input type="text" id="queryType" class="form-control" placeholder="课程类型">
+            </div>
+            <div class="param-group">
+                <label for="queryStatus" class="form-label">课程状态</label>
+                <input type="number" id="queryStatus" class="form-control" placeholder="0/1/2">
+            </div>
+            <div class="param-group row">
+                <div class="col-md-6">
+                    <label for="pageNum" class="form-label">页码</label>
+                    <input type="number" id="pageNum" class="form-control" value="1" min="1">
+                </div>
+                <div class="col-md-6">
+                    <label for="pageSize" class="form-label">每页条数</label>
+                    <input type="number" id="pageSize" class="form-control" value="10" min="1">
+                </div>
+            </div>
+            <button class="btn btn-primary btn-test" onclick="testGetCoursePage()">测试分页查询</button>
+            <div class="response-area" id="pageCourseResponse"></div>
+        </div>
+
+        <!-- 3. 根据ID查询课程 -->
+        <div class="api-section">
+            <h3>3. 根据ID查询课程 (get)</h3>
+            <div class="param-group">
+                <label for="getCourseId" class="form-label">课程ID*</label>
+                <input type="text" id="getCourseId" class="form-control" placeholder="课程ID" required>
+            </div>
+            <button class="btn btn-primary btn-test" onclick="testGetCourseById()">测试查询</button>
+            <div class="response-area" id="getCourseResponse"></div>
+        </div>
+
+        <!-- 4. 根据父级ID查询课程 -->
+        <div class="api-section">
+            <h3>4. 根据父级ID查询课程 (get-by-parent)</h3>
+            <div class="param-group">
+                <label for="parentCourseId" class="form-label">父级课程ID*</label>
+                <input type="text" id="parentCourseId" class="form-control" placeholder="父级课程ID" required>
+            </div>
+            <button class="btn btn-primary btn-test" onclick="testGetCoursesByParentId()">测试查询</button>
+            <div class="response-area" id="parentCourseResponse"></div>
+        </div>
+
+        <!-- 5. 批量保存课程 -->
+        <div class="api-section">
+            <h3>5. 批量保存课程 (batch-save)</h3>
+            <div class="param-group">
+                <label for="batchCourses" class="form-label">课程JSON数组*</label>
+                <textarea id="batchCourses" class="form-control" rows="5" placeholder='例如: [{"title":"课程1"},{"title":"课程2"}]' required></textarea>
+            </div>
+            <button class="btn btn-primary btn-test" onclick="testBatchSaveCourses()">测试批量保存</button>
+            <div class="response-area" id="batchSaveResponse"></div>
+        </div>
+
+        <!-- 6. 删除课程 -->
+        <div class="api-section">
+            <h3>6. 删除课程 (delete)</h3>
+            <div class="param-group">
+                <label for="deleteCourseId" class="form-label">课程ID*</label>
+                <input type="text" id="deleteCourseId" class="form-control" placeholder="课程ID" required>
+            </div>
+            <button class="btn btn-danger btn-test" onclick="testDeleteCourse()">测试删除</button>
+            <div class="response-area" id="deleteCourseResponse"></div>
+        </div>
+
+        <!-- 7. 上传临时课程资源 -->
+        <div class="api-section">
+            <h3>7. 上传临时课程资源 (upload-temp-resource)</h3>
+            <div class="param-group">
+                <label for="tempResourceFile" class="form-label">选择文件*</label>
+                <input type="file" id="tempResourceFile" class="form-control" required>
+            </div>
+            <button class="btn btn-primary btn-test" onclick="testUploadTempResource()">测试上传</button>
+            <div class="response-area" id="uploadTempResponse"></div>
+        </div>
+
+        <!-- 8. 确认保存课程资源 -->
+        <div class="api-section">
+            <h3>8. 确认保存课程资源 (confirm-resource)</h3>
+            <div class="param-group">
+                <label for="tempUrl" class="form-label">临时文件URL*</label>
+                <input type="text" id="tempUrl" class="form-control" placeholder="从上传临时资源接口获取" required>
+            </div>
+            <div class="param-group">
+                <label for="confirmCourseId" class="form-label">课程ID*</label>
+                <input type="text" id="confirmCourseId" class="form-control" placeholder="课程ID" required>
+            </div>
+            <button class="btn btn-primary btn-test" onclick="testConfirmResource()">测试确认保存</button>
+            <div class="response-area" id="confirmResourceResponse"></div>
+        </div>
+
+        <!-- 9. 下载课程资源 -->
+        <div class="api-section">
+            <h3>9. 下载课程资源 (download-resource)</h3>
+            <div class="param-group">
+                <label for="resourceUrl" class="form-label">资源URL*</label>
+                <input type="text" id="resourceUrl" class="form-control" placeholder="从确认保存接口获取" required>
+            </div>
+            <div class="param-group">
+                <label for="fileName" class="form-label">下载文件名*</label>
+                <input type="text" id="fileName" class="form-control" placeholder="例如: 课程视频.mp4" required>
+            </div>
+            <button class="btn btn-primary btn-test" onclick="testDownloadResource()">测试下载</button>
+            <div class="response-area" id="downloadResourceResponse"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 基础配置
+    const getBaseUrl = () => $('#baseUrl').val().trim();
+
+    // 1. 测试保存课程
+    function testSaveCourse() {
+        const url = `${getBaseUrl()}/save`;
+        const data = {
+            id: $('#courseId').val().trim() || null,
+            parentId: $('#parentId').val().trim() || null,
+            title: $('#title').val().trim(),
+            type: $('#type').val().trim(),
+            description: $('#description').val().trim(),
+            status: $('#status').val().trim() ? parseInt($('#status').val().trim()) : null
+        };
+
+        $.ajax({
+            url,
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(data),
+            success: (res) => {
+                $('#saveCourseResponse').text(JSON.stringify(res, null, 2));
+            },
+            error: (xhr) => {
+                $('#saveCourseResponse').text(`错误: ${xhr.responseText}`);
+            }
+        });
+    }
+
+    // 2. 测试分页查询
+    function testGetCoursePage() {
+        const url = `${getBaseUrl()}/page`;
+        const params = {
+            title: $('#queryTitle').val().trim() || null,
+            type: $('#queryType').val().trim() || null,
+            status: $('#queryStatus').val().trim() ? parseInt($('#queryStatus').val().trim()) : null,
+            pageNum: parseInt($('#pageNum').val()) || 1,
+            pageSize: parseInt($('#pageSize').val()) || 10
+        };
+
+        $.get(url, params, (res) => {
+            $('#pageCourseResponse').text(JSON.stringify(res, null, 2));
+        }).fail((xhr) => {
+            $('#pageCourseResponse').text(`错误: ${xhr.responseText}`);
+        });
+    }
+
+    // 3. 测试根据ID查询
+    function testGetCourseById() {
+        const courseId = $('#getCourseId').val().trim();
+        if (!courseId) {
+            $('#getCourseResponse').text('请输入课程ID');
+            return;
+        }
+        const url = `${getBaseUrl()}/get?id=${courseId}`;
+
+        $.get(url, (res) => {
+            $('#getCourseResponse').text(JSON.stringify(res, null, 2));
+        }).fail((xhr) => {
+            $('#getCourseResponse').text(`错误: ${xhr.responseText}`);
+        });
+    }
+
+    // 4. 测试根据父级ID查询
+    function testGetCoursesByParentId() {
+        const parentId = $('#parentCourseId').val().trim();
+        if (!parentId) {
+            $('#parentCourseResponse').text('请输入父级课程ID');
+            return;
+        }
+        const url = `${getBaseUrl()}/get-by-parent?parentId=${parentId}`;
+
+        $.get(url, (res) => {
+            $('#parentCourseResponse').text(JSON.stringify(res, null, 2));
+        }).fail((xhr) => {
+            $('#parentCourseResponse').text(`错误: ${xhr.responseText}`);
+        });
+    }
+
+    // 5. 测试批量保存
+    function testBatchSaveCourses() {
+        const coursesStr = $('#batchCourses').val().trim();
+        if (!coursesStr) {
+            $('#batchSaveResponse').text('请输入课程JSON数组');
+            return;
+        }
+        try {
+            const courses = JSON.parse(coursesStr);
+            const url = `${getBaseUrl()}/batch-save`;
+
+            $.ajax({
+                url,
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(courses),
+                success: (res) => {
+                    $('#batchSaveResponse').text(JSON.stringify(res, null, 2));
+                },
+                error: (xhr) => {
+                    $('#batchSaveResponse').text(`错误: ${xhr.responseText}`);
+                }
+            });
+        } catch (e) {
+            $('#batchSaveResponse').text(`JSON格式错误: ${e.message}`);
+        }
+    }
+
+    // 6. 测试删除课程
+    function testDeleteCourse() {
+        const courseId = $('#deleteCourseId').val().trim();
+        if (!courseId) {
+            $('#deleteCourseResponse').text('请输入课程ID');
+            return;
+        }
+        const url = `${getBaseUrl()}/delete?id=${courseId}`;
+
+        $.get(url, (res) => {
+            $('#deleteCourseResponse').text(JSON.stringify(res, null, 2));
+        }).fail((xhr) => {
+            $('#deleteCourseResponse').text(`错误: ${xhr.responseText}`);
+        });
+    }
+
+    // 7. 测试上传临时资源
+    function testUploadTempResource() {
+        const fileInput = document.getElementById('tempResourceFile');
+        if (!fileInput.files || fileInput.files.length === 0) {
+            $('#uploadTempResponse').text('请选择文件');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        const url = `${getBaseUrl()}/upload-temp-resource`;
+
+        $.ajax({
+            url,
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: (res) => {
+                $('#uploadTempResponse').text(JSON.stringify(res, null, 2));
+            },
+            error: (xhr) => {
+                $('#uploadTempResponse').text(`错误: ${xhr.responseText}`);
+            }
+        });
+    }
+
+    // 8. 测试确认保存资源
+    function testConfirmResource() {
+        const tempUrl = $('#tempUrl').val().trim();
+        const courseId = $('#confirmCourseId').val().trim();
+        if (!tempUrl || !courseId) {
+            $('#confirmResourceResponse').text('请填写临时URL和课程ID');
+            return;
+        }
+
+        const url = `${getBaseUrl()}/confirm-resource`;
+        const params = { tempUrl, courseId };
+
+        $.get(url, params, (res) => {
+            $('#confirmResourceResponse').text(JSON.stringify(res, null, 2));
+        }).fail((xhr) => {
+            $('#confirmResourceResponse').text(`错误: ${xhr.responseText}`);
+        });
+    }
+
+    // 9. 测试下载资源
+    function testDownloadResource() {
+        const resourceUrl = $('#resourceUrl').val().trim();
+        const fileName = $('#fileName').val().trim();
+        if (!resourceUrl || !fileName) {
+            $('#downloadResourceResponse').text('请填写资源URL和文件名');
+            return;
+        }
+
+        const url = `${getBaseUrl()}/download-resource?resourceUrl=${encodeURIComponent(resourceUrl)}&fileName=${encodeURIComponent(fileName)}`;
+        window.open(url, '_blank');
+        $('#downloadResourceResponse').text('正在下载... 若未触发，请检查参数是否正确');
+    }
+</script>
+</body>
+</html>

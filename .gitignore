@@ -1,0 +1,93 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### IntelliJ IDEA ###
+.idea/modules.xml
+.idea/jarRepositories.xml
+.idea/compiler.xml
+.idea/libraries/
+*.iws
+*.iml
+*.ipr
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Mac OS ###
+.DS_Store
+
+
+# Maven 构建产物
+.mvn/timing.properties
+!/.mvn/wrapper/maven-wrapper.jar
+
+# IntelliJ IDEA 配置
+.idea/
+!/.idea/.gitignore  # 保留当前.gitignore本身（若在.idea目录下）
+
+# Eclipse 配置
+.sts4-cache/
+
+
+# VS Code 配置
+*.code-workspace
+.history/
+
+# 操作系统相关
+.DS_Store  # Mac
+Thumbs.db  # Windows
+ehthumbs.db  # Windows
+
+# 日志文件
+logs/
+*.log
+*.trace
+
+# 环境配置与敏感信息
+*.env
+*.env.local
+.env.*
+!/.env.example  # 保留示例配置
+application-*.yml  # 排除非默认环境配置（如application-dev.yml）
+!application.yml  # 保留默认配置模板
+
+# 临时文件
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+*.swo
+
+# 代码生成器输出
+generator-output/
+
+# IDE 特定缓存
+.idea/caches/
+.idea/logs/
+.idea/shelf/
+.idea/tasks/
+.idea/httpRequests/
+.idea/dataSources/
+.idea/dataSources.local.xml

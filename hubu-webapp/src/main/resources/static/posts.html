@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>社区宣传栏管理系统 - 后台</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.3/dist/sweetalert2.min.css" rel="stylesheet">
+    <link href="https://cdn.quilljs.com/1.3.7/quill.snow.css" rel="stylesheet">
+
+    <style>
+        :root {
+            --sidebar-width: 250px;
+            --primary-color: #4e73df;
+            --bg-color: #f8f9fc;
+        }
+        body {
+            font-family: 'Nunito', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            overflow-x: hidden;
+        }
+
+        /* 侧边栏样式 */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: linear-gradient(180deg, var(--primary-color) 10%, #224abe 100%);
+            min-height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 100;
+            color: white;
+            transition: all 0.3s;
+        }
+        .sidebar-brand {
+            padding: 1.5rem 1rem;
+            text-align: center;
+            font-weight: 800;
+            font-size: 1.2rem;
+            letter-spacing: 1px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .sidebar-nav {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .sidebar-nav li a {
+            color: rgba(255,255,255,0.8);
+            text-decoration: none;
+            padding: 1rem 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            transition: all 0.2s;
+        }
+        .sidebar-nav li a:hover, .sidebar-nav li.active a {
+            color: white;
+            background: rgba(255,255,255,0.1);
+            font-weight: bold;
+        }
+
+        /* 顶部导航栏 */
+        .main-wrapper {
+            margin-left: var(--sidebar-width);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .topbar {
+            background-color: white;
+            height: 70px;
+            box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding: 0 2rem;
+            z-index: 10;
+        }
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #858796;
+            cursor: pointer;
+        }
+        .user-profile img {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+        }
+
+        /* 核心内容区 */
+        .content {
+            padding: 24px;
+            flex: 1;
+        }
+        .page-title {
+            color: #5a5c69;
+            margin-bottom: 1.5rem;
+            font-weight: 400;
+        }
+
+        /* 卡片面板 */
+        .card {
+            border: none;
+            border-radius: 0.35rem;
+            box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.1);
+            margin-bottom: 24px;
+        }
+        .card-header {
+            background-color: #f8f9fc;
+            border-bottom: 1px solid #e3e6f0;
+            font-weight: bold;
+            color: var(--primary-color);
+            padding: 1rem 1.25rem;
+        }
+
+        /* 表格与表单 */
+        .table th {
+            background-color: #f8f9fc;
+            color: #858796;
+            border-bottom-width: 2px;
+            font-weight: 600;
+        }
+        .table td {
+            vertical-align: middle;
+            color: #5a5c69;
+        }
+        .action-btn {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.875rem;
+            border-radius: 0.2rem;
+        }
+        .cover-preview-box {
+            width: 100%;
+            height: 150px;
+            border: 2px dashed #ddd;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-size: cover;
+            background-position: center;
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+            background-color: #f8f9fc;
+        }
+        .cover-preview-box:hover { border-color: var(--primary-color); }
+        .cover-preview-box .upload-tip { color: #888; font-size: 14px; }
+        .cover-preview-box img { width: 100%; height: 100%; object-fit: cover; display: none; }
+
+        /* 富文本编辑器高度 */
+        #editor-container { height: 300px; }
+
+        .badge-type { font-weight: normal; padding: 6px 10px; }
+    </style>
+</head>
+<body>
+
+<aside class="sidebar">
+    <div class="sidebar-brand">
+        <i class="fas fa-desktop me-2"></i> 社区大屏中控
+    </div>
+    <ul class="sidebar-nav">
+        <li><a href="#"><i class="fas fa-tachometer-alt"></i> 控制台总览</a></li>
+        <li class="active"><a href="#"><i class="fas fa-newspaper"></i> 宣传栏内容管理</a></li>
+        <li><a href="#"><i class="fas fa-comments"></i> 居民语音留言板</a></li>
+        <li><a href="#"><i class="fas fa-users-cog"></i> 系统用户与权限</a></li>
+    </ul>
+</aside>
+
+<div class="main-wrapper">
+    <header class="topbar">
+        <div class="user-profile">
+            <span>管理员 (Admin)</span>
+            <img src="https://ui-avatars.com/api/?name=Admin&background=4e73df&color=fff" alt="avatar">
+        </div>
+    </header>
+
+    <main class="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 page-title">文章与活动管理</h1>
+            <button class="btn btn-primary shadow-sm" onclick="openCreatePostModal()">
+                <i class="fas fa-plus fa-sm text-white-50 me-1"></i> 发布新内容
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <form id="filter-form" class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label text-muted small">关键字</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+                            <input type="text" id="search-keyword" class="form-control" placeholder="搜索标题或发布者...">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label text-muted small">栏目分类</label>
+                        <select id="search-type" class="form-select">
+                            <option value="all">全部类型</option>
+                            <option value="notice">社区通知</option>
+                            <option value="veteran">老党员风采</option>
+                            <option value="art">书画作品</option>
+                            <option value="moments">活动剪影</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="button" class="btn btn-outline-primary w-100" onclick="filterPosts()">
+                            <i class="fas fa-filter me-1"></i> 筛选
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold">已发布内容列表</h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle text-center" id="posts-table">
+                        <thead>
+                        <tr>
+                            <th width="5%">ID</th>
+                            <th width="10%">封面</th>
+                            <th width="25%" class="text-start">标题</th>
+                            <th width="10%">分类</th>
+                            <th width="10%">发布者</th>
+                            <th width="10%">属性</th>
+                            <th width="15%">发布时间</th>
+                            <th width="15%">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr><td colspan="8" class="text-center py-4 text-muted">加载中...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <nav class="mt-3 d-flex justify-content-end">
+                    <ul class="pagination pagination-sm">
+                        <li class="page-item disabled"><a class="page-link" href="#">上一页</a></li>
+                        <li class="page-item active"><a class="page-link" href="#">1</a></li>
+                        <li class="page-item"><a class="page-link" href="#">下一页</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </main>
+</div>
+
+<div class="modal fade" id="postModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="postModalLabel"><i class="fas fa-edit me-2"></i> 编辑内容</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body bg-light">
+                <form id="post-form">
+                    <input type="hidden" id="post_id" name="id">
+                    <div class="row">
+                        <div class="col-lg-8">
+                            <div class="card shadow-sm mb-3">
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">文章标题 <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control form-control-lg" id="title" name="title" placeholder="输入引人注目的标题" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">摘要说明</label>
+                                        <textarea class="form-control" id="summary" name="summary" rows="2" placeholder="用于列表页展示的简短说明..."></textarea>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">图文正文 <span class="text-danger">*</span></label>
+                                        <div id="editor-container"></div>
+                                        <input type="hidden" id="content" name="content">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-4">
+                            <div class="card shadow-sm mb-3">
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">封面图片</label>
+                                        <div class="cover-preview-box" onclick="document.getElementById('file-upload').click()">
+                                            <span class="upload-tip"><i class="fas fa-cloud-upload-alt fa-2x mb-2 d-block"></i>点击上传封面</span>
+                                            <img id="cover-preview" src="" alt="封面预览">
+                                        </div>
+                                        <input type="file" id="file-upload" class="d-none" accept="image/*" onchange="uploadCover(this)">
+                                        <input type="hidden" id="cover_url" name="coverUrl">
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">所属栏目 <span class="text-danger">*</span></label>
+                                        <select class="form-select" id="type" name="type" required>
+                                            <option value="notice">社区通知</option>
+                                            <option value="veteran">老党员风采</option>
+                                            <option value="art">书画作品</option>
+                                            <option value="moments">活动剪影</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">发布人/作者</label>
+                                        <input type="text" class="form-control" id="author" name="author" placeholder="居委会 / 张三">
+                                    </div>
+
+                                    <hr>
+
+                                    <div class="mb-3 d-flex justify-content-between align-items-center">
+                                        <label class="form-label fw-bold mb-0 text-danger"><i class="fas fa-fire"></i> 紧急置顶</label>
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input fs-5" type="checkbox" id="sticky" name="sticky" value="true">
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">播放优先级 (数字越大越靠前)</label>
+                                        <input type="number" class="form-control" id="priority" name="priority" value="0">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer bg-white">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">取消关闭</button>
+                <button type="button" class="btn btn-primary px-4" onclick="submitPost()"><i class="fas fa-save me-1"></i> 保存并发布</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.3/dist/sweetalert2.all.min.js"></script>
+<script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
+
+<script>
+    let postsData = []; // 存储所有数据
+    let quillEditor;    // 富文本实例
+    let modalInstance;  // 弹窗实例
+
+    const typeConfig = {
+        notice:  { name: '社区通知', class: 'bg-primary' },
+        veteran: { name: '党员风采', class: 'bg-danger' },
+        art:     { name: '书画作品', class: 'bg-info text-dark' },
+        moments: { name: '活动剪影', class: 'bg-success' }
+    };
+
+    // 1. 页面初始化
+    document.addEventListener('DOMContentLoaded', () => {
+        modalInstance = new bootstrap.Modal(document.getElementById('postModal'));
+
+        // 初始化 Quill 富文本编辑器
+        quillEditor = new Quill('#editor-container', {
+            theme: 'snow',
+            placeholder: '请输入文章正文内容，支持图文混排...',
+            modules: {
+                toolbar: [
+                    [{ 'header': [1, 2, 3, false] }],
+                    ['bold', 'italic', 'underline', 'strike', 'blockquote'],
+                    [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                    [{ 'color': [] }, { 'background': [] }],
+                    ['link', 'image'],
+                    ['clean']
+                ]
+            }
+        });
+
+        // 获取数据
+        fetchPosts();
+    });
+
+    // 2. 获取数据列表
+    async function fetchPosts() {
+        try {
+            // 模拟 Loading
+            document.querySelector('#posts-table tbody').innerHTML = '<tr><td colspan="8" class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><div class="mt-2 text-muted">数据加载中...</div></td></tr>';
+
+            const res = await fetch('/admin/posts/get-all');
+            if(!res.ok) throw new Error('网络请求失败');
+
+            postsData = await res.json();
+            renderPosts(postsData);
+        } catch (error) {
+            Swal.fire('加载失败', '无法连接到服务器接口', 'error');
+            console.error(error);
+            // 仅用于前端演示容错
+            renderPosts([]);
+        }
+    }
+
+    // 3. 渲染表格数据
+    function renderPosts(dataList) {
+        const tbody = document.querySelector('#posts-table tbody');
+        if(dataList.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="text-center py-5 text-muted"><i class="fas fa-inbox fa-3x mb-3 d-block opacity-50"></i>暂无发布内容</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = dataList.map(post => {
+            const conf = typeConfig[post.type] || { name: post.type, class: 'bg-secondary' };
+            const imgTag = post.coverUrl ?
+                `<img src="${post.coverUrl}" class="rounded shadow-sm" style="width: 60px; height: 40px; object-fit: cover;">` :
+                `<div class="bg-light rounded text-muted d-flex align-items-center justify-content-center" style="width: 60px; height: 40px; font-size:12px;">无图</div>`;
+
+            const attrs = [];
+            if(post.sticky) attrs.push('<span class="badge bg-danger rounded-pill"><i class="fas fa-fire"></i> 置顶</span>');
+            if(post.priority > 0) attrs.push(`<span class="badge bg-warning text-dark rounded-pill">P${post.priority}</span>`);
+
+            return `
+                <tr>
+                    <td><strong>#${post.id}</strong></td>
+                    <td>${imgTag}</td>
+                    <td class="text-start">
+                        <div class="fw-bold text-dark text-truncate" style="max-width: 250px;" title="${post.title}">${post.title}</div>
+                        <div class="small text-muted text-truncate" style="max-width: 250px;">${post.summary || '暂无摘要'}</div>
+                    </td>
+                    <td><span class="badge badge-type ${conf.class}">${conf.name}</span></td>
+                    <td>${post.author || '-'}</td>
+                    <td>${attrs.join(' ') || '-'}</td>
+                    <td class="small text-muted">${post.publishDate || '-'}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary action-btn me-1" onclick="editPost(${post.id})" title="编辑修改">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger action-btn" onclick="deletePost(${post.id})" title="删除下线">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </td>
+                </tr>`;
+        }).join('');
+    }
+
+    // 4. 前端本地筛选功能
+    function filterPosts() {
+        const keyword = document.getElementById('search-keyword').value.toLowerCase();
+        const type = document.getElementById('search-type').value;
+
+        const filtered = postsData.filter(post => {
+            const matchKeyword = post.title.toLowerCase().includes(keyword) || (post.author && post.author.toLowerCase().includes(keyword));
+            const matchType = type === 'all' || post.type === type;
+            return matchKeyword && matchType;
+        });
+        renderPosts(filtered);
+    }
+
+    // 5. 打开新增模态框
+    function openCreatePostModal() {
+        document.getElementById('post-form').reset();
+        document.getElementById('post_id').value = '';
+
+        // 重置封面图预览
+        document.getElementById('cover_url').value = '';
+        document.getElementById('cover-preview').style.display = 'none';
+        document.querySelector('.upload-tip').style.display = 'block';
+
+        // 重置富文本
+        quillEditor.root.innerHTML = '';
+
+        // 重置开关
+        document.getElementById('sticky').checked = false;
+
+        document.getElementById('postModalLabel').innerHTML = '<i class="fas fa-plus-circle me-2"></i> 新增内容发布';
+        modalInstance.show();
+    }
+
+    // 6. 打开编辑模态框
+    async function editPost(id) {
+        try {
+            // 显示全屏 Loading
+            Swal.fire({ title: '加载中...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
+
+            const res = await fetch(`/admin/posts/${id}`);
+            const post = await res.json();
+            Swal.close();
+
+            // 填充基础表单
+            document.getElementById('post_id').value = post.id;
+            document.getElementById('title').value = post.title;
+            document.getElementById('type').value = post.type;
+            document.getElementById('summary').value = post.summary;
+            document.getElementById('author').value = post.author || '';
+            document.getElementById('priority').value = post.priority || 0;
+            document.getElementById('sticky').checked = post.sticky;
+
+            // 填充富文本
+            quillEditor.root.innerHTML = post.content || '';
+
+            // 填充封面预览
+            const coverInput = document.getElementById('cover_url');
+            const coverPreview = document.getElementById('cover-preview');
+            const uploadTip = document.querySelector('.upload-tip');
+
+            if (post.coverUrl) {
+                coverInput.value = post.coverUrl;
+                coverPreview.src = post.coverUrl;
+                coverPreview.style.display = 'block';
+                uploadTip.style.display = 'none';
+            } else {
+                coverInput.value = '';
+                coverPreview.style.display = 'none';
+                uploadTip.style.display = 'block';
+            }
+
+            document.getElementById('postModalLabel').innerHTML = `<i class="fas fa-edit me-2"></i> 编辑内容 (#${post.id})`;
+            modalInstance.show();
+
+        } catch (error) {
+            Swal.fire('错误', '无法获取文章详情', 'error');
+        }
+    }
+
+    // 7. 图片上传处理
+    async function uploadCover(input) {
+        if (!input.files || input.files.length === 0) return;
+        const file = input.files[0];
+        const formData = new FormData();
+        formData.append('file', file);
+
+        // 上传中状态
+        const uploadTip = document.querySelector('.upload-tip');
+        uploadTip.innerHTML = '<i class="fas fa-spinner fa-spin fa-2x mb-2 d-block"></i> 上传中...';
+
+        try {
+            const res = await fetch('/admin/upload/cover', { method: 'POST', body: formData });
+            const result = await res.json();
+
+            // 上传成功，展示预览
+            document.getElementById('cover_url').value = result.url;
+            const preview = document.getElementById('cover-preview');
+            preview.src = result.url;
+            preview.style.display = 'block';
+            uploadTip.style.display = 'none';
+        } catch (error) {
+            Swal.fire('上传失败', '请检查接口或图片大小', 'error');
+            uploadTip.innerHTML = '<i class="fas fa-cloud-upload-alt fa-2x mb-2 d-block"></i>点击上传封面';
+        }
+    }
+
+    // 8. 表单提交 (自动判断 新增 / 修改)
+    async function submitPost() {
+        const form = document.getElementById('post-form');
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+
+        // 获取富文本内容的 HTML
+        const htmlContent = quillEditor.root.innerHTML;
+        if (htmlContent === '<p><br></p>') {
+            Swal.fire('提示', '文章正文不能为空', 'warning');
+            return;
+        }
+        document.getElementById('content').value = htmlContent;
+
+        // 组装数据
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
+        data.sticky = document.getElementById('sticky').checked; // Checkbox 特殊处理
+
+        const id = data.id;
+        const method = id ? 'PUT' : 'POST';
+        const url = id ? `/admin/posts/${id}` : '/admin/posts';
+
+        // 禁用按钮防重复提交
+        Swal.fire({ title: '保存中...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
+
+        try {
+            const res = await fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if(!res.ok) throw new Error('保存失败');
+
+            modalInstance.hide();
+            Swal.fire({
+                icon: 'success',
+                title: '保存成功！',
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 2000
+            });
+
+            fetchPosts(); // 刷新列表
+        } catch (error) {
+            Swal.fire('失败', '数据保存异常，请检查网络日志', 'error');
+        }
+    }
+
+    // 9. 删除文章
+    async function deletePost(id) {
+        const result = await Swal.fire({
+            title: '确定要删除该内容吗？',
+            text: "大屏端将立即停止展示，且此操作不可恢复！",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#e74a3b',
+            cancelButtonColor: '#858796',
+            confirmButtonText: '确定删除',
+            cancelButtonText: '取消'
+        });
+
+        if (result.isConfirmed) {
+            try {
+                const res = await fetch(`/admin/posts/${id}`, { method: 'DELETE' });
+                if(!res.ok) throw new Error('删除失败');
+
+                Swal.fire({
+                    icon: 'success', title: '已删除！', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500
+                });
+                fetchPosts();
+            } catch (error) {
+                Swal.fire('失败', '删除请求失败', 'error');
+            }
+        }
+    }
+</script>
+</body>
+</html>
