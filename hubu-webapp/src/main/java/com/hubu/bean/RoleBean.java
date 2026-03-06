@@ -4,6 +4,8 @@ package com.hubu.bean;
 import lombok.Data;
 import lombok.ToString;
 
+
+
 @Data
 @ToString
 public class RoleBean {
