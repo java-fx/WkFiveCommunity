@@ -9,9 +9,9 @@ spring:
   main:
     allow-bean-definition-overriding: true  # 允许Bean覆盖
   datasource:
-    url: jdbc:mysql://124.221.95.156:3306/wk-community?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    url: jdbc:mysql://localhost:3306/wk-community?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
     username: root
-    password: Hubu2025!  # 替换为你的数据库密码
+    password: 123456  # 替换为你的数据库密码
     driver-class-name: com.mysql.cj.jdbc.Driver
     # 连接池配置（HikariCP）
     hikari:

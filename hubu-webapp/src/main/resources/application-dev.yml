@@ -27,4 +27,4 @@ springdoc:
 
 myself:
   cross:
-    allowed-origins: http://localhost:8080,http://124.221.95.156:8090,http://124.221.95.156:9000
+    allowed-origins: http://localhost:8080
